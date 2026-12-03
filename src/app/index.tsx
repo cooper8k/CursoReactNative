@@ -1,6 +1,7 @@
 import Boton from '@/components/Boton'; // Nuestro botón reutilizable (recibe props)
 import Footer from '@/components/Footer'; // Nuestro pie de página
 import Header from '@/components/Header'; // Nuestro encabezado
+import { router } from 'expo-router'; // router permite navegar por código (ej: al tocar un botón)
 import { useState } from 'react'; // Hook de React para guardar estado (valores que cambian)
 import { Image, StyleSheet, Text, View } from 'react-native'; // Componentes básicos de React Native
 
@@ -46,6 +47,9 @@ export default function Index() { // index.tsx es la ruta "/" (pantalla principa
         }} />
         {/* Render condicional: solo aparece después de tocar "Reiniciar" */}
         {reiniciado && <Text>Contador reiniciado 🔄</Text>}
+
+        {/* Botón que navega a la pantalla de contactos con router.push */}
+        <Boton texto='Ver contactos' color='#222' onPress={() => router.push('/contactos')} />
 
         {/* Imagen remota (de internet): necesita width y height obligatoriamente */}
         <Image source={{ uri: 'https://picsum.photos/200' }} style={styles.imagen} />
