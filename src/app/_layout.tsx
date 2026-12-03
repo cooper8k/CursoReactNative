@@ -1,18 +1,12 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { Stack } from 'expo-router'; // Stack: navegador que apila pantallas una encima de otra
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
-  return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
-  );
+/**
+ * Layout raíz de la app.
+ * Define cómo se navega entre las pantallas de src/app/: con un Stack,
+ * cada pantalla nueva se apila encima de la anterior.
+ */
+export default function RootLayout() { // _layout.tsx envuelve a todas las pantallas de src/app/
+  // headerShown: false oculta el header automático de Expo Router,
+  // porque ahora usamos nuestro propio <Header />
+  return <Stack screenOptions={{ headerShown: false }} />; // screenOptions aplica la opción a todas las pantallas
 }
