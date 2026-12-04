@@ -3,7 +3,7 @@ import Footer from '@/components/Footer'; // Nuestro pie de página
 import Header from '@/components/Header'; // Nuestro encabezado
 import { router } from 'expo-router'; // router permite navegar por código (ej: al tocar un botón)
 import { useState } from 'react'; // Hook de React para guardar estado (valores que cambian)
-import { Image, StyleSheet, Text, View } from 'react-native'; // Componentes básicos de React Native
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native'; // ScrollView: contenedor que se puede desplazar
 
 /**
  * Pantalla de inicio (ruta "/").
@@ -20,8 +20,13 @@ export default function Index() { // index.tsx es la ruta "/" (pantalla principa
       {/* Encabezado arriba (reutilizado) */}
       <Header />
 
-      {/* Zona central: ocupa el espacio libre y centra su contenido */}
-      <View style={styles.container}>
+      {/* Zona central con scroll: si el contenido no cabe, se puede desplazar con el dedo.
+          style: la "ventana" del scroll. contentContainerStyle: el contenido de adentro. */}
+      <ScrollView style={styles.scroll}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false} // Oculta la barrita de scroll de la derecha
+      >
+
         {/* Título grande */}
         <Text style={styles.h1}>Bienvenido 👋</Text>
         {/* Subtítulo en gris */}
@@ -56,7 +61,9 @@ export default function Index() { // index.tsx es la ruta "/" (pantalla principa
 
         {/* Imagen local (del proyecto): se carga con require() */}
         <Image source={require('@/assets/images/icon.png')} style={styles.imagen} />
-      </View>
+
+        <Image source={{ uri: 'https://picsum.photos/300' }} style={styles.imagen} />
+      </ScrollView>
 
       {/* Pie de página abajo (reutilizado) */}
       <Footer />
@@ -69,11 +76,15 @@ const styles = StyleSheet.create({ // StyleSheet.create agrupa todos los estilos
   pantalla: {
     flex: 1, // Ocupa todo el alto disponible
   },
+  scroll: {
+    flex: 1, // La "ventana" del scroll ocupa el espacio que dejan Header y Footer
+  },
   container: {
-    flex: 1, // Ocupa todo el espacio que dejan Header y Footer (empuja el Footer abajo)
+    flexGrow: 1, // El contenido crece al menos hasta llenar la ventana (para poder centrarlo)
     alignItems: 'center', // Centra los hijos horizontalmente
-    justifyContent: 'center', // Centra los hijos verticalmente
+    justifyContent: 'center', // Centra los hijos verticalmente (si sobra espacio)
     gap: 12, // Espacio entre cada hijo
+    paddingVertical: 24, // Margen arriba y abajo para que nada quede pegado al Header/Footer
   },
   h1: {
     fontSize: 32, // Tamaño de letra grande para el título

@@ -1,56 +1,543 @@
-# Welcome to your Expo app 👋
+# 📱 Curso React Native: mi primera app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Mini curso práctico para aprender **React Native** desde cero, construyendo una app real paso a paso con **Expo** y **TypeScript**.
 
-## Get started
+Este README es el **apunte completo del curso**: cada lección tiene la explicación, el código clave, los ejercicios y los errores que fueron apareciendo por el camino. Todo el código del proyecto está comentado línea por línea.
 
-1. Install dependencies
+---
 
-   ```bash
-   npm install
-   ```
+## Índice
 
-2. Start the app
+- [Tecnologías](#️-tecnologías)
+- [Cómo ejecutarlo](#-cómo-ejecutarlo)
+- [Estructura del proyecto](#️-estructura-del-proyecto)
+- [Lección 1: Componentes básicos](#lección-1-componentes-básicos)
+- [Lección 2: Estilos, estado y eventos](#lección-2-estilos-estado-y-eventos)
+- [Lección 3: Componentes reutilizables (Header y Footer)](#lección-3-componentes-reutilizables-header-y-footer)
+- [Lección 4: Navegación](#lección-4-navegación)
+- [Lección 5: Props](#lección-5-props)
+- [Lección 6: Listas con FlatList](#lección-6-listas-con-flatlist)
+- [Lección 7: Formularios con TextInput](#lección-7-formularios-con-textinput)
+- [Lección 8: ScrollView](#lección-8-scrollview)
+- [Dudas frecuentes que surgieron](#-dudas-frecuentes-que-surgieron)
+- [Errores comunes (y cómo se arreglaron)](#-errores-comunes-y-cómo-se-arreglaron)
+- [Git y GitHub](#-git-y-github)
+- [Próximas lecciones](#-próximas-lecciones)
 
-   ```bash
-   npx expo start
-   ```
+---
 
-In the output, you'll find options to open the app in a
+## 🛠️ Tecnologías
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+- [Expo](https://expo.dev) SDK 58
+- [React Native](https://reactnative.dev) 0.88 + React 19
+- [Expo Router](https://docs.expo.dev/router/introduction/): navegación basada en archivos
+- TypeScript
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## 🚀 Cómo ejecutarlo
 
 ```bash
-npm run reset-project
+npm install       # instala las dependencias
+npx expo start    # inicia el servidor de desarrollo
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Después escanea el código QR con la app **[Expo Go](https://expo.dev/go)** en tu celular, o pulsa `w` para abrirla en el navegador.
 
-### Other setup steps
+Para comprobar que no hay errores de tipos:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx tsc --noEmit
+```
 
-## Learn more
+## 🗂️ Estructura del proyecto
 
-To learn more about developing your project with Expo, look at the following resources:
+```
+src/
+├── app/                 ← cada archivo es una pantalla (ruta)
+│   ├── _layout.tsx      ← navegación (Stack)
+│   ├── index.tsx        ← "/"           Inicio: saludo, contador y botones
+│   ├── perfil.tsx       ← "/perfil"     Perfil: foto, galería y texto con scroll
+│   ├── ajustes.tsx      ← "/ajustes"    Ajustes: botón para volver
+│   └── contactos.tsx    ← "/contactos"  Lista de contactos con formulario
+└── components/          ← piezas reutilizables
+    ├── Header.tsx       ← encabezado con menú (prop: titulo)
+    ├── Footer.tsx       ← pie de página
+    └── Boton.tsx        ← botón (props: texto, onPress, color)
+```
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+> ⚠️ En Expo Router, **todo archivo dentro de `src/app/` se convierte en una ruta**. Por eso los componentes, estilos y utilidades van **fuera** de esa carpeta.
 
-## Join the community
+---
 
-Join our community of developers creating universal apps.
+## Lección 1: Componentes básicos
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+📄 `src/app/index.tsx`
+
+En React Native no hay HTML: se usan **componentes** que se convierten en elementos nativos de Android e iOS.
+
+| Componente | Equivale a (web) | Para qué sirve |
+|---|---|---|
+| `View` | `div` | Contenedor |
+| `Text` | `p`, `span` | **Todo** texto debe ir dentro de un `Text` |
+| `Image` | `img` | Imágenes |
+| `Pressable` | `button` | Zona que se puede tocar |
+
+```tsx
+// Resaltar solo una parte del texto: un Text dentro de otro
+<Text>
+  Hola <Text style={{ fontWeight: 'bold' }}>Angel</Text>, bienvenido
+</Text>
+
+// Imagen remota: width y height son OBLIGATORIOS
+<Image source={{ uri: 'https://picsum.photos/200' }} style={{ width: 150, height: 150 }} />
+
+// Imagen local: se carga con require()
+<Image source={require('@/assets/images/icon.png')} style={{ width: 150, height: 150 }} />
+```
+
+> 💡 `@/` es un alias configurado en `tsconfig.json` que apunta a `src/`, y `@/assets/` apunta a `assets/`.
+
+---
+
+## Lección 2: Estilos, estado y eventos
+
+📄 `src/app/index.tsx`
+
+### Estilos con `StyleSheet`
+
+```tsx
+const styles = StyleSheet.create({
+  h1: { fontSize: 32, fontWeight: 'bold' },
+});
+```
+
+- Se parece a CSS, pero en **camelCase** (`fontSize`, no `font-size`) y **sin unidades** (`32`, no `32px`).
+- Los estilos **no se heredan** como en la web.
+- `gap` da espacio entre los hijos.
+
+### Estado con `useState`
+
+```tsx
+const [saludos, setSaludos] = useState(0);
+// [valorActual, funcionParaCambiarlo] = useState(valorInicial)
+```
+
+Cuando cambias el estado con `setSaludos(...)`, React **vuelve a dibujar** la pantalla. Nunca asignes directamente (`saludos = 5`).
+
+### Eventos con `onPress`
+
+```tsx
+<Pressable
+  onPress={() => setSaludos(saludos + 1)}
+  style={({ pressed }) => [styles.boton, pressed && styles.botonPresionado]}
+>
+  <Text>Saludar</Text>
+</Pressable>
+```
+
+`style` puede ser una función que recibe `{ pressed }`, para cambiar el aspecto mientras se mantiene presionado.
+
+### Render condicional
+
+```tsx
+{saludos > 0 && <Text>¡Me has saludado {saludos} veces! 🎉</Text>}
+```
+
+Las llaves `{ }` permiten escribir JavaScript dentro del JSX.
+
+### Ejercicios realizados
+
+- ✅ Botón "Reiniciar" que vuelve el contador a 0
+- ✅ Mensaje "Contador reiniciado" usando **un segundo estado** (`reiniciado`), para no confundir "nunca saludé" con "acabo de reiniciar", ya que en los dos casos el contador vale 0
+
+```tsx
+<Boton texto="Reiniciar" color="red" onPress={() => {
+  setSaludos(0);        // varias acciones: () => { accion1; accion2; }
+  setReiniciado(true);
+}} />
+{reiniciado && <Text>Contador reiniciado 🔄</Text>}
+```
+
+---
+
+## Lección 3: Componentes reutilizables (Header y Footer)
+
+📄 `src/components/Header.tsx`, `src/components/Footer.tsx`
+
+Un componente es una función que devuelve JSX. Se escribe una vez y se usa en todas las pantallas:
+
+```tsx
+<View style={styles.pantalla}>
+  <Header />
+  <View style={styles.container}>...</View>   {/* flex: 1 → empuja el Footer abajo */}
+  <Footer />
+</View>
+```
+
+| Concepto | Qué hace |
+|---|---|
+| `flexDirection: 'row'` | Hijos en **fila**. En React Native el valor por defecto es **columna** (al revés que en la web) |
+| `justifyContent: 'space-between'` | Primer hijo a la izquierda, último a la derecha |
+| `flex: 1` | Ocupa todo el espacio que sobra |
+| `SafeAreaView edges={['top']}` | Evita que el Header quede bajo el notch o la barra de estado |
+| `SafeAreaView edges={['bottom']}` | Evita que el Footer quede bajo la barra de gestos |
+
+En `_layout.tsx` se ocultó el header automático de Expo Router para usar el nuestro:
+
+```tsx
+<Stack screenOptions={{ headerShown: false }} />
+```
+
+> 💡 **Buena práctica:** cuando cambias un color de fondo, revisa que el texto encima se siga leyendo (contraste).
+
+---
+
+## Lección 4: Navegación
+
+📄 `src/app/perfil.tsx`, `src/app/ajustes.tsx`, `src/components/Header.tsx`
+
+### Rutas basadas en archivos
+
+El **nombre del archivo** define la ruta. No hay que declararla en ningún sitio:
+
+```
+src/app/index.tsx    →  "/"
+src/app/perfil.tsx   →  "/perfil"
+src/app/ajustes.tsx  →  "/ajustes"
+```
+
+### Comparación con react-router-dom
+
+| React Router DOM | Expo Router |
+|---|---|
+| `<Routes>` / `<Route>` | La estructura de archivos de `src/app/` |
+| Layout con `<Outlet />` | `_layout.tsx` |
+| `path="/usuario/:id"` | Archivo `usuario/[id].tsx` |
+| `useParams()` | `useLocalSearchParams()` |
+| `<Link to="/x">` | `<Link href="/x">` |
+| `useNavigate()` | `router.push('/x')` |
+| `path="*"` (404) | Archivo `+not-found.tsx` |
+
+### Formas de navegar
+
+```tsx
+<Link href="/perfil">Perfil</Link>              // enlace normal
+<Link dismissTo href="/">Inicio</Link>          // vuelve atrás hasta Inicio (no apila otra)
+router.back()                                   // igual que el botón "atrás" del celular
+router.push('/contactos')                       // navegar desde código (en un onPress)
+```
+
+Las pantallas se **apilan** como cartas (por eso el layout es un `Stack`). "Atrás" quita la de arriba.
+
+### Ejercicios realizados
+
+- ✅ Pantalla Ajustes con Header, Footer y título
+- ✅ Enlace "Ajustes" en el Header
+- ✅ Botón "← Volver" con `router.back()`
+
+---
+
+## Lección 5: Props
+
+📄 `src/components/Boton.tsx`, `src/components/Header.tsx`
+
+Las **props** son los datos que un componente recibe desde afuera, como los parámetros de una función.
+
+### 1. Definir qué recibe
+
+```tsx
+type BotonProps = {
+  texto: string;        // obligatoria
+  onPress: () => void;  // obligatoria: una función
+  color?: string;       // el ? la hace opcional
+};
+```
+
+### 2. Recibirlas (desestructuración + valor por defecto)
+
+```tsx
+export default function Boton({ texto, onPress, color = '#208AEF' }: BotonProps) {
+  return (
+    <Pressable onPress={onPress} style={[styles.boton, { backgroundColor: color }]}>
+      <Text>{texto}</Text>
+    </Pressable>
+  );
+}
+```
+
+### 3. Pasarlas
+
+```tsx
+<Boton texto="Saludar" onPress={() => setSaludos(saludos + 1)} />
+<Boton texto="Reiniciar" color="red" onPress={...} />
+```
+
+| Tipo de dato | Cómo se pasa |
+|---|---|
+| Texto | `texto="Hola"` (con comillas) |
+| Número, función, variable | `onPress={...}` (con llaves) |
+
+### Bonus realizado: prop `titulo` en el Header
+
+```tsx
+type HeaderProps = { titulo?: string };
+
+export default function Header({ titulo = 'My app' }: HeaderProps) { ... }
+
+<Header />                    // muestra "My app" (valor por defecto)
+<Header titulo="Perfil" />    // muestra "Perfil"
+```
+
+> ⚠️ Crear el tipo no basta: hay que **conectarlo** a la función con `: HeaderProps`.
+
+---
+
+## Lección 6: Listas con FlatList
+
+📄 `src/app/contactos.tsx`
+
+```tsx
+<FlatList
+  data={contactos}                                  // 1. QUÉ datos mostrar
+  keyExtractor={(item) => item.id}                  // 2. clave ÚNICA de cada elemento
+  renderItem={({ item }) => <Text>{item.nombre}</Text>}  // 3. CÓMO dibujar cada uno
+  ItemSeparatorComponent={() => <View style={styles.separador} />}
+  ListHeaderComponent={() => <Text>{contactos.length} contactos</Text>}
+/>
+```
+
+| Prop | Dónde aparece |
+|---|---|
+| `ListHeaderComponent` | Arriba, antes del primer elemento |
+| `ItemSeparatorComponent` | Entre cada elemento |
+| `ListFooterComponent` | Abajo, después del último |
+| `ListEmptyComponent` | En lugar de la lista, si `data` está vacío |
+
+### ¿Por qué FlatList y no `.map()`?
+
+`.map()` dibuja **todos** los elementos a la vez. `FlatList` solo dibuja **los que se ven** y ya trae scroll. Con listas largas, la diferencia en rendimiento es enorme.
+
+### Ejercicios realizados
+
+- ✅ 11 contactos en la lista
+- ✅ Campo `email` agregado al tipo y mostrado en cada fila
+- ✅ Bonus: total de contactos con `ListHeaderComponent`
+
+---
+
+## Lección 7: Formularios con TextInput
+
+📄 `src/app/contactos.tsx`
+
+### TextInput controlado
+
+```tsx
+const [nombre, setNombre] = useState('');
+
+<TextInput value={nombre} onChangeText={setNombre} placeholder="Nombre" />
+```
+
+Escribes → `onChangeText` guarda en el estado → `value` muestra el estado. Así puedes limpiar el campo con `setNombre('')`.
+
+| Prop | Qué hace |
+|---|---|
+| `keyboardType="phone-pad"` | Teclado numérico |
+| `keyboardType="email-address"` | Teclado con `@` |
+| `autoCapitalize="none"` | Sin mayúscula inicial |
+
+### Agregar y eliminar en un arreglo del estado
+
+```tsx
+// Agregar: crear un arreglo NUEVO (spread ...)
+setContactos([nuevo, ...contactos]);
+
+// Eliminar: filter devuelve un arreglo NUEVO sin ese elemento
+setContactos(contactos.filter((c) => c.id !== id));
+```
+
+> ⚠️ `contactos.push(nuevo)` **no funciona**: React solo redibuja si recibe un arreglo **distinto**.
+
+### Validación
+
+```tsx
+if (nombre.trim() === '' || telefono.trim() === '') {
+  setError('El nombre y el teléfono son obligatorios');
+  return;
+}
+```
+
+| Operador | Significa | Uso |
+|---|---|---|
+| `&&` (Y) | Las **dos** condiciones | — |
+| `\|\|` (O) | **Al menos una** | ✅ Campos obligatorios: basta con que falte uno |
+
+### Ejercicios realizados
+
+- ✅ Teléfono obligatorio (corrigiendo `&&` → `||`)
+- ✅ Mensaje de error en rojo, que se borra con `setError('')` al agregar bien
+- ✅ Bonus: botón "Borrar" en cada fila con `filter`
+
+---
+
+## Lección 8: ScrollView
+
+📄 `src/app/index.tsx`, `src/app/perfil.tsx`
+
+Un `View` **no se desplaza**: si el contenido no cabe, se corta. `ScrollView` sí.
+
+### Un ScrollView tiene dos cajas
+
+```tsx
+<ScrollView
+  style={styles.scroll}                     // la VENTANA → flex: 1
+  contentContainerStyle={styles.container}  // el CONTENIDO → flexGrow: 1, alineación, gap, padding
+  showsVerticalScrollIndicator={false}      // oculta la barrita de la derecha
+>
+```
+
+| Va en `style` | Va en `contentContainerStyle` |
+|---|---|
+| `flex: 1` | `flexGrow: 1`, `alignItems`, `justifyContent`, `gap`, `padding` |
+
+- **`flexGrow: 1`** (y no `flex: 1`) en el contenido: crece **al menos** hasta llenar la ventana, pero puede ser más largo. Con `flex: 1` el scroll no funciona.
+- `alignItems` / `justifyContent` en `style` provocan un **error al ejecutar**.
+
+### ScrollView horizontal (galería)
+
+```tsx
+<ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ alignSelf: 'stretch' }}>
+  <Image source={{ uri: 'https://picsum.photos/120?random=1' }} style={styles.foto} />
+  ...
+</ScrollView>
+```
+
+- `horizontal` equivale a `horizontal={true}`.
+- `?random=1`, `?random=2`... hacen que cada URL sea distinta y así no se repite la misma foto.
+- `alignSelf: 'stretch'` hace que un hijo ignore el `alignItems: 'center'` del padre y ocupe todo el ancho.
+
+### ScrollView vs FlatList
+
+| | Úsalo para |
+|---|---|
+| `ScrollView` | Contenido fijo y variado (textos, botones, imágenes) |
+| `FlatList` | Listas de datos, sobre todo largas |
+
+> ⚠️ No pongas una `FlatList` dentro de un `ScrollView` **de la misma dirección**. Uno vertical con otro horizontal dentro sí está bien (como las filas de Netflix).
+
+### Ejercicios realizados
+
+- ✅ ScrollView en Inicio y en Perfil
+- ✅ `showsVerticalScrollIndicator={false}`
+- ✅ Bonus: galería horizontal de 5 fotos en Perfil
+
+---
+
+## ❓ Dudas frecuentes que surgieron
+
+### ¿Los estilos van en el mismo archivo o en uno aparte?
+
+**En el mismo `.tsx`, abajo y fuera de la función.** Es lo habitual en React Native.
+
+```tsx
+export default function Index() { ... }   // 1. componente arriba
+
+const styles = StyleSheet.create({ ... }); // 2. estilos abajo, FUERA de la función
+```
+
+- **Fuera de la función:** si van dentro, se vuelven a crear cada vez que se redibuja la pantalla.
+- **Separarlos en `Componente.styles.ts`** también es válido (es una preferencia), pero hay que ser **consistente** en todo el proyecto.
+- **Estilos compartidos** (colores, tamaños) → un archivo de tema aparte.
+- **Si algo visual se repite → conviértelo en componente** (como `Boton`).
+- **Los archivos `.css` no funcionan** en Android ni en iOS.
+
+### ¿Qué es un archivo `.tsx`?
+
+**TypeScript + JSX.** Regla fácil: **si el archivo tiene etiquetas `< >` es `.tsx`; si no, `.ts`**.
+
+### ¿Cómo se comenta en un `.tsx`?
+
+```tsx
+import { router } from 'expo-router'; // ✅ zona JavaScript: //
+
+return (
+  // ✅ todavía es JavaScript (antes del primer <): //
+  <View>
+    {/* ✅ dentro del JSX: {/* */} */}
+    <Header />
+    // ❌ esto NO es un comentario: es texto y rompe la app
+  </View>
+);
+```
+
+- Dentro de `{ }` (por ejemplo en un `onPress={() => { ... }}`) estás en JavaScript y puedes usar `//`.
+- Pon los comentarios JSX **en la línea de arriba** del elemento, no al lado.
+- `/** ... */` (JSDoc) antes de una función hace que VS Code lo muestre al pasar el mouse.
+
+### ¿Cuándo `onPress={fn}` y cuándo `onPress={() => fn()}`?
+
+```tsx
+onPress={agregarContacto}                    // ✅ no necesita datos: se pasa por nombre
+onPress={() => eliminarContacto(item.id)}    // ✅ necesita un dato: se envuelve en () =>
+onPress={eliminarContacto(item.id)}          // ❌ se ejecuta al dibujar
+```
+
+### ¿`() => ( )` o `() => { }`?
+
+```tsx
+() => ( <Text>Hola</Text> )            // ✅ devuelve el Text
+() => { return <Text>Hola</Text>; }    // ✅ también, con return
+() => { <Text>Hola</Text> }            // ❌ no devuelve nada (no se dibuja)
+```
+
+- `( )` → para **devolver** algo que se dibuja (`renderItem`, `ListHeaderComponent`).
+- `{ }` → para **ejecutar acciones** (`onPress` con varios `set...`).
+
+### ¿Dónde va el `useState`?
+
+**Dentro del componente, arriba, antes del `return`.** Nunca fuera de la función, ni dentro de un `if` o de un `onPress`.
+
+---
+
+## 🐛 Errores comunes (y cómo se arreglaron)
+
+| Error | Causa | Solución |
+|---|---|---|
+| *View config not found for component `view`* | `<view>` en minúscula | `<View>`: los componentes empiezan con **mayúscula** |
+| *Text strings must be rendered within a `<Text>`* | Texto suelto (o un `//`) dentro de un `View` | Meterlo en `<Text>` / comentar con `{/* */}` |
+| *Too many re-renders* | `onPress={setSaludos(0)}` | `onPress={() => setSaludos(0)}` |
+| *Property 'href' is missing* | Etiqueta `<Link` a medio escribir | Completar: `<Link href="/x">...</Link>` |
+| *Identifier expected* | Llave `}` sobrante dentro de una etiqueta | Borrarla |
+| *ScrollView child layout must be applied through contentContainerStyle* | `alignItems` en `style` del ScrollView | Moverlo a `contentContainerStyle` |
+| El ScrollView no se desplaza | `flex: 1` en el contenido | `flexGrow: 1` |
+| El Footer queda a media pantalla | Al View del medio le falta `flex: 1` | Agregar `style={styles.container}` |
+| El mensaje de error no desaparece | No se limpia el estado | `setError('')` al agregar bien |
+| La validación deja pasar campos vacíos | `&&` en lugar de `\|\|` | Usar `\|\|` |
+| `ListEmptyComponent` no se ve | Prop equivocada (el autocompletado engaña) | `ListHeaderComponent` |
+| `<Header titulo={123} />` no da error | El tipo estaba creado pero no conectado | `function Header(...: HeaderProps)` |
+
+> 💡 TypeScript **no** detecta todo: `<view>` (existe en SVG), `() => { <Text/> }` o `alignItems` en `style` pasan el chequeo de tipos y fallan al ejecutar la app.
+
+---
+
+## 🔀 Git y GitHub
+
+```bash
+git add .
+git commit -m "Lección X: descripción"
+git push
+```
+
+Guardar el progreso al terminar cada lección permite volver a una versión que funcionaba si algo se rompe.
+
+> Los avisos `LF will be replaced by CRLF` son normales en Windows: git solo ajusta los saltos de línea.
+
+---
+
+## 🔜 Próximas lecciones
+
+- Teclado que no tape los campos (`KeyboardAvoidingView`)
+- Guardar datos de forma permanente
+- Pedir datos a una API de internet
+
+---
+
+Proyecto de aprendizaje creado por [@cooper8k](https://github.com/cooper8k).
