@@ -1,17 +1,19 @@
+import Boton from '@/components/Boton'; // Nuestro botón reutilizable
 import Footer from '@/components/Footer'; // Nuestro pie de página
 import Header from '@/components/Header'; // Nuestro encabezado
-import { FlatList, StyleSheet, Text, View } from 'react-native'; // FlatList: lista optimizada para muchos elementos
+import { useState } from 'react'; // Hook para guardar estado
+import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native'; // TextInput: campo donde el usuario escribe
 
 // Tipo de cada contacto: describe la forma de cada elemento de la lista
 type Contacto = {
   id: string; // Identificador único (FlatList lo usa para saber qué elemento es cuál)
   nombre: string; // Nombre del contacto
   telefono: string; // Número de teléfono
-  email: string;
+  email: string; // Correo electrónico
 };
 
-// Datos de la lista: un arreglo de objetos (más adelante vendrán de internet o de un formulario)
-const CONTACTOS: Contacto[] = [
+// Contactos con los que EMPIEZA la lista (luego se pueden agregar más desde el formulario)
+const CONTACTOS_INICIALES: Contacto[] = [
   { id: '1', nombre: 'Ana López', telefono: '555-1234', email: 'correo1@gamil.com' },
   { id: '2', nombre: 'Bruno Díaz', telefono: '555-5678', email: 'correo2@gamil.com' },
   { id: '3', nombre: 'Carla Méndez', telefono: '555-9012', email: 'correo3@gamil.com' },
@@ -27,21 +29,93 @@ const CONTACTOS: Contacto[] = [
 
 /**
  * Pantalla de contactos (ruta "/contactos").
- * Muestra una lista de contactos usando FlatList.
+ * Muestra un formulario para agregar contactos y la lista con FlatList.
  */
 export default function Contactos() { // export default: Expo Router usa esta función como la pantalla
+  // La lista ahora es ESTADO: así, al agregar un contacto, la pantalla se redibuja
+  const [contactos, setContactos] = useState(CONTACTOS_INICIALES);
+
+  // Un estado por cada campo del formulario: guarda lo que el usuario va escribiendo
+  const [nombre, setNombre] = useState('');
+  const [telefono, setTelefono] = useState('');
+  const [email, setEmail] = useState('');
+  const [error, setError] = useState(''); // Mensaje de error ('' = no hay error)
+
+  // Se ejecuta al tocar "Agregar"
+  function agregarContacto() {
+    // Si falta el nombre o el teléfono (|| = basta con que falte uno), muestra un error y no agrega nada
+    if (nombre.trim() === '' || telefono.trim() === '') {
+      setError('El nombre y el telefono son Obligatorios'); // Guarda el mensaje para mostrarlo
+      return; // Sale de la función: lo de abajo no se ejecuta
+    }
+
+    const nuevo: Contacto = { // Crea el contacto con lo que hay en los campos
+      id: String(Date.now()), // Id único: la fecha/hora actual en milisegundos
+      nombre: nombre.trim(), // trim() quita espacios al inicio y al final
+      telefono: telefono.trim(),
+      email: email.trim(),
+    };
+
+    setContactos([nuevo, ...contactos]); // Nuevo arreglo: el nuevo primero + todos los anteriores (...)
+
+    setNombre(''); // Limpia los campos para escribir otro
+    setTelefono('');
+    setEmail('');
+    setError(''); // Borra el mensaje de error (si había uno)
+  }
+
+  // Se ejecuta al tocar "Borrar" en una fila; recibe el id del contacto a eliminar
+  function eliminarContacto(id: string) {
+    setContactos(contactos.filter((c) => c.id !== id)); // filter crea un arreglo nuevo con todos MENOS el que tiene ese id
+  }
+
   return ( // Lo que devuelve la función es lo que se dibuja en pantalla
     // Contenedor principal: ocupa toda la pantalla
     <View style={styles.pantalla}>
       {/* Encabezado con el título de esta pantalla */}
       <Header titulo="Contactos" />
 
+      {/* Formulario: un TextInput por campo + botón para agregar */}
+      <View style={styles.formulario}>
+        {/* value: lo que muestra el campo. onChangeText: se ejecuta con cada letra que escribes */}
+        <TextInput
+          style={styles.input}
+          placeholder="Nombre" // Texto gris de ayuda cuando el campo está vacío
+          value={nombre}
+          onChangeText={setNombre}
+        />
+        {/* keyboardType="phone-pad": en el celular abre el teclado numérico */}
+        <TextInput
+          style={styles.input}
+          placeholder="Teléfono"
+          value={telefono}
+          onChangeText={setTelefono}
+          keyboardType="phone-pad"
+        />
+        {/* keyboardType="email-address": teclado con @ ; autoCapitalize="none": sin mayúscula inicial */}
+        <TextInput
+          style={styles.input}
+          placeholder="Email"
+          value={email}
+          onChangeText={setEmail}
+          keyboardType="email-address"
+          autoCapitalize="none"
+        />
+
+        {/* Mensaje de error: solo aparece si error no está vacío */}
+        {error !== '' && <Text style={styles.error}>{error}</Text>}
+
+
+        {/* Pasamos la función SIN paréntesis: Boton la ejecutará al tocarlo */}
+        <Boton texto="Agregar" onPress={agregarContacto} />
+      </View>
+
       {/* FlatList recibe los datos y una función que dibuja cada elemento */}
       <FlatList
-        ListHeaderComponent={() => (
-          <Text style={styles.total}>{CONTACTOS.length} contactos</Text>
+        ListHeaderComponent={() => ( // Texto arriba de la lista con el total de contactos
+          <Text style={styles.total}>{contactos.length} contactos</Text>
         )}
-        data={CONTACTOS} // El arreglo con los datos
+        data={contactos} // Ahora usa el ESTADO, no la constante
         keyExtractor={(item) => item.id} // Qué campo usar como clave única de cada fila
         renderItem={({ item }) => ( // Cómo se dibuja CADA elemento (item = un contacto)
           <View style={styles.fila}>
@@ -49,12 +123,14 @@ export default function Contactos() { // export default: Expo Router usa esta fu
             <View style={styles.avatar}>
               <Text style={styles.inicial}>{item.nombre[0]}</Text>
             </View>
-            {/* Nombre y teléfono, uno debajo del otro */}
-            <View>
+            {/* Nombre, teléfono y email, uno debajo del otro (flex: 1 ocupa el espacio libre) */}
+            <View style={styles.datos}>
               <Text style={styles.nombre}>{item.nombre}</Text>
               <Text style={styles.telefono}>{item.telefono}</Text>
               <Text style={styles.telefono}>{item.email}</Text>
             </View>
+            {/* Botón para eliminar este contacto: () => porque necesita pasarle item.id */}
+            <Boton texto='Borrar' color='#999' onPress={() => eliminarContacto(item.id)}></Boton>
           </View>
         )}
         ItemSeparatorComponent={() => <View style={styles.separador} />} // Línea entre cada fila
@@ -73,12 +149,26 @@ const styles = StyleSheet.create({ // StyleSheet.create agrupa todos los estilos
     paddingHorizontal: 16, // Alineado con las filas
     paddingVertical: 12, // Espacio arriba y abajo
     fontSize: 14, // Letra un poco pequeña
-    color: '#0f3f97', // Gris
+    color: '#0f3f97', // Azul oscuro
     fontWeight: '600', // Semi-negrita
   },
 
   pantalla: {
     flex: 1, // Ocupa todo el alto disponible
+  },
+  formulario: {
+    padding: 16, // Espacio interno en todos los lados
+    gap: 8, // Espacio entre cada campo
+    borderBottomWidth: 1, // Línea abajo para separarlo de la lista
+    borderBottomColor: '#ddd', // Gris claro
+  },
+  input: {
+    borderWidth: 1, // Borde alrededor del campo
+    borderColor: '#ccc', // Gris
+    borderRadius: 8, // Esquinas redondeadas
+    paddingHorizontal: 12, // Espacio interno a los lados
+    paddingVertical: 8, // Espacio interno arriba y abajo
+    fontSize: 16, // Tamaño del texto que escribes
   },
   lista: {
     flex: 1, // Ocupa todo el espacio que dejan Header y Footer
@@ -116,4 +206,10 @@ const styles = StyleSheet.create({ // StyleSheet.create agrupa todos los estilos
     backgroundColor: '#ddd', // Gris claro
     marginLeft: 72, // Empieza después del avatar (16 + 44 + 12)
   },
+  datos: {
+    flex: 1 // Ocupa todo el espacio libre de la fila (empuja el botón Borrar a la derecha)
+  },
+  error: {
+    color: 'red' // Texto rojo para el mensaje de error
+  }
 });
