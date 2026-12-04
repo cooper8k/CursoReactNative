@@ -1,8 +1,8 @@
 import Boton from '@/components/Boton'; // Nuestro botón reutilizable
 import Footer from '@/components/Footer'; // Nuestro pie de página
 import Header from '@/components/Header'; // Nuestro encabezado
-import { useState } from 'react'; // Hook para guardar estado
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native'; // TextInput: campo donde el usuario escribe
+import { useEffect, useState } from 'react'; // useState: guardar estado. useEffect: ejecutar código al entrar o cuando algo cambia
+import { Alert, FlatList, StyleSheet, Text, TextInput, View } from 'react-native'; // Alert: cuadro de diálogo nativo. TextInput: campo donde el usuario escribe
 
 // Tipo de cada contacto: describe la forma de cada elemento de la lista
 type Contacto = {
@@ -32,6 +32,7 @@ const CONTACTOS_INICIALES: Contacto[] = [
  * Muestra un formulario para agregar contactos y la lista con FlatList.
  */
 export default function Contactos() { // export default: Expo Router usa esta función como la pantalla
+  // ---------- 1. ESTADOS ----------
   // La lista ahora es ESTADO: así, al agregar un contacto, la pantalla se redibuja
   const [contactos, setContactos] = useState(CONTACTOS_INICIALES);
 
@@ -40,8 +41,39 @@ export default function Contactos() { // export default: Expo Router usa esta fu
   const [telefono, setTelefono] = useState('');
   const [email, setEmail] = useState('');
   const [error, setError] = useState(''); // Mensaje de error ('' = no hay error)
+  const [segundos, setSegundos] = useState(0); // Segundos que lleva el usuario en esta pantalla
 
-  // Se ejecuta al tocar "Agregar"
+  // ---------- 2. EFECTOS (siempre después de los estados) ----------
+  // Alerta al entrar a la pantalla ([] = se ejecuta una sola vez)
+  useEffect(() => {
+    // Alert.alert(título, mensaje): muestra el cuadro de diálogo nativo (no funciona en web)
+    Alert.alert('⚠️ Atención', 'Los contactos que agregues se borran al cerrar la app');
+  }, []);
+
+  // Alerta si hay más de 12 contactos ([contactos] = se ejecuta cada vez que cambia la lista)
+  useEffect(() => {
+    if (contactos.length > 12) { // Solo avisa si la lista es grande
+      // Template string (backticks `): ${...} inserta el valor dentro del texto
+      Alert.alert('📋 Lista grande', `Ya tienes ${contactos.length} contactos`);
+    }
+  }, [contactos]);
+
+  // Contador de segundos: arranca al entrar y se apaga al salir de la pantalla
+  useEffect(() => {
+    // setInterval ejecuta la función cada 1000 ms (1 segundo) y devuelve su identificador
+    const intervalo = setInterval(() => {
+      setSegundos((s) => s + 1); // Forma con función: usa el valor ACTUAL (evita quedarse pegado en 1)
+    }, 1000);
+
+    // Limpieza (cleanup): React la ejecuta al salir de la pantalla y apaga el intervalo
+    return () => clearInterval(intervalo);
+  }, []); // [] = el intervalo se crea una sola vez
+
+  // ---------- 3. FUNCIONES ----------
+  /**
+   * Agrega un contacto nuevo con lo escrito en el formulario.
+   * Se ejecuta al tocar "Agregar". Si falta el nombre o el teléfono, muestra un error.
+   */
   function agregarContacto() {
     // Si falta el nombre o el teléfono (|| = basta con que falte uno), muestra un error y no agrega nada
     if (nombre.trim() === '' || telefono.trim() === '') {
@@ -64,11 +96,25 @@ export default function Contactos() { // export default: Expo Router usa esta fu
     setError(''); // Borra el mensaje de error (si había uno)
   }
 
-  // Se ejecuta al tocar "Borrar" en una fila; recibe el id del contacto a eliminar
-  function eliminarContacto(id: string) {
-    setContactos(contactos.filter((c) => c.id !== id)); // filter crea un arreglo nuevo con todos MENOS el que tiene ese id
+  /**
+   * Pide confirmación y, si el usuario acepta, elimina el contacto de la lista.
+   * Recibe el contacto completo para poder mostrar su nombre en la alerta.
+   */
+  function eliminarContacto(contacto: Contacto) {
+    Alert.alert(
+      'Borrar contacto', // Título de la alerta
+      `¿Seguro que quieres borrar a ${contacto.nombre}?`, // Mensaje con el nombre (template string)
+      [
+        // Botón Cancelar: sin onPress, solo cierra la alerta
+        { text: 'Cancelar', style: 'cancel' },
+        // Botón Borrar: en rojo (iOS); al tocarlo, recién ahí se elimina el contacto
+        // filter crea un arreglo nuevo con todos MENOS el contacto que tiene ese id
+        { text: 'Borrar', style: 'destructive', onPress: () => setContactos(contactos.filter((c) => c.id !== contacto.id)) },
+      ]
+    );
   }
 
+  // ---------- 4. LO QUE SE DIBUJA ----------
   return ( // Lo que devuelve la función es lo que se dibuja en pantalla
     // Contenedor principal: ocupa toda la pantalla
     <View style={styles.pantalla}>
@@ -105,15 +151,20 @@ export default function Contactos() { // export default: Expo Router usa esta fu
         {/* Mensaje de error: solo aparece si error no está vacío */}
         {error !== '' && <Text style={styles.error}>{error}</Text>}
 
-
         {/* Pasamos la función SIN paréntesis: Boton la ejecutará al tocarlo */}
         <Boton texto="Agregar" onPress={agregarContacto} />
       </View>
 
       {/* FlatList recibe los datos y una función que dibuja cada elemento */}
       <FlatList
-        ListHeaderComponent={() => ( // Texto arriba de la lista con el total de contactos
-          <Text style={styles.total}>{contactos.length} contactos</Text>
+        ListHeaderComponent={() => ( // Arriba de la lista: total de contactos y tiempo en pantalla
+          // View: un componente solo puede retornar UN elemento, así que envolvemos los dos Text
+          <View>
+            {/* Total de contactos */}
+            <Text style={styles.total}>{contactos.length} contactos</Text>
+            {/* Se actualiza cada segundo gracias al intervalo del useEffect */}
+            <Text style={styles.total}>Llevas {segundos} segundos en Contactos</Text>
+          </View>
         )}
         data={contactos} // Ahora usa el ESTADO, no la constante
         keyExtractor={(item) => item.id} // Qué campo usar como clave única de cada fila
@@ -129,8 +180,8 @@ export default function Contactos() { // export default: Expo Router usa esta fu
               <Text style={styles.telefono}>{item.telefono}</Text>
               <Text style={styles.telefono}>{item.email}</Text>
             </View>
-            {/* Botón para eliminar este contacto: () => porque necesita pasarle item.id */}
-            <Boton texto='Borrar' color='#999' onPress={() => eliminarContacto(item.id)}></Boton>
+            {/* Botón para eliminar: le pasamos el contacto completo (item) para mostrar su nombre en la alerta */}
+            <Boton texto='Borrar' color='#999' onPress={() => eliminarContacto(item)}></Boton>
           </View>
         )}
         ItemSeparatorComponent={() => <View style={styles.separador} />} // Línea entre cada fila

@@ -19,6 +19,7 @@ Este README es el **apunte completo del curso**: cada lección tiene la explicac
 - [Lección 6: Listas con FlatList](#lección-6-listas-con-flatlist)
 - [Lección 7: Formularios con TextInput](#lección-7-formularios-con-textinput)
 - [Lección 8: ScrollView](#lección-8-scrollview)
+- [Lección 9: useEffect y Alert](#lección-9-useeffect-y-alert)
 - [Dudas frecuentes que surgieron](#-dudas-frecuentes-que-surgieron)
 - [Errores comunes (y cómo se arreglaron)](#-errores-comunes-y-cómo-se-arreglaron)
 - [Git y GitHub](#-git-y-github)
@@ -431,6 +432,91 @@ Un `View` **no se desplaza**: si el contenido no cabe, se corta. `ScrollView` s�
 
 ---
 
+## Lección 9: useEffect y Alert
+
+📄 `src/app/contactos.tsx`
+
+`onPress` ejecuta código cuando el usuario **toca algo**. `useEffect` lo ejecuta en respuesta a la **pantalla misma**: cuando aparece o cuando cambia un valor.
+
+### Anatomía de `useEffect`
+
+```tsx
+useEffect(() => {
+  // 1. El efecto: código que se ejecuta
+
+  return () => {
+    // 2. (Opcional) Limpieza: se ejecuta al salir de la pantalla
+  };
+}, [dependencias]); // 3. ¿Cuándo se vuelve a ejecutar?
+```
+
+| Dependencias | Cuándo se ejecuta | Uso típico |
+|---|---|---|
+| `[]` | **Una vez**, al entrar a la pantalla | Aviso inicial, cargar datos |
+| `[contactos]` | Al entrar **y cada vez que cambia** `contactos` | Reaccionar a cambios |
+| *(sin arreglo)* | En **cada** render | ⚠️ Casi nunca (bucles infinitos) |
+
+| Compose | React Native |
+|---|---|
+| `LaunchedEffect(Unit) { }` | `useEffect(() => { }, [])` |
+| `LaunchedEffect(contactos) { }` | `useEffect(() => { }, [contactos])` |
+| `DisposableEffect { onDispose { } }` | el `return () => { }` del efecto |
+
+> ⚠️ **Reglas de los Hooks:** `useState` y `useEffect` van **solo en el nivel superior del componente**. Nunca dentro de una función (como `agregarContacto`), un `if` o un `for`.
+
+**Orden del componente:** 1️⃣ estados → 2️⃣ efectos → 3️⃣ funciones → 4️⃣ `return`. Un efecto con `[contactos]` **debe ir después** del `useState` de `contactos`.
+
+### `Alert`: el cuadro de diálogo nativo
+
+```tsx
+import { Alert } from 'react-native';
+
+// Simple: título + mensaje (trae un botón OK)
+Alert.alert('⚠️ Atención', 'Los contactos que agregues se borran al cerrar la app');
+
+// Con botones: tercer parámetro
+Alert.alert('Borrar contacto', `¿Seguro que quieres borrar a ${contacto.nombre}?`, [
+  { text: 'Cancelar', style: 'cancel' },                       // solo cierra
+  { text: 'Borrar', style: 'destructive', onPress: () => ... }, // rojo en iOS; ejecuta la acción
+]);
+```
+
+- Con **un solo** parámetro, ese texto se muestra como **título**.
+- 📱 `Alert.alert` **no funciona en web**: pruébalo en Expo Go o en un emulador.
+
+### Template strings
+
+```tsx
+'Ya tienes ${contactos.length} contactos'  // ❌ comillas simples: muestra ${...} tal cual
+`Ya tienes ${contactos.length} contactos`  // ✅ backticks: inserta el valor
+```
+
+### Limpieza y el closure obsoleto
+
+```tsx
+useEffect(() => {
+  const intervalo = setInterval(() => {
+    setSegundos((s) => s + 1);          // ✅ usa el valor ACTUAL
+    // setSegundos(segundos + 1);       // ❌ se queda en 1
+  }, 1000);
+
+  return () => clearInterval(intervalo); // al salir de la pantalla, apaga el intervalo
+}, []);
+```
+
+- **Sin limpieza**, el intervalo sigue corriendo al salir de la pantalla (fuga de memoria), y se acumula uno nuevo cada vez que entras.
+- **Closure obsoleto:** con `[]`, el efecto se crea una sola vez y "fotografía" `segundos = 0`. La forma con función `(s) => s + 1` le pide a React el valor actual.
+- 💡 **Rendimiento:** el contador redibuja toda la pantalla cada segundo. Lo ideal es moverlo a su propio componente (`<Cronometro />`).
+
+### Ejercicios realizados
+
+- ✅ Alerta al entrar a Contactos (`useEffect` con `[]`)
+- ✅ Alerta cuando hay más de 12 contactos (`useEffect` con `[contactos]`)
+- ✅ Confirmación antes de borrar (`Alert` con botones Cancelar / Borrar)
+- ✅ Bonus: contador "Llevas X segundos en Contactos" con `setInterval` y limpieza
+
+---
+
 ## ❓ Dudas frecuentes que surgieron
 
 ### ¿Los estilos van en el mismo archivo o en uno aparte?
@@ -495,6 +581,15 @@ onPress={eliminarContacto(item.id)}          // ❌ se ejecuta al dibujar
 
 **Dentro del componente, arriba, antes del `return`.** Nunca fuera de la función, ni dentro de un `if` o de un `onPress`.
 
+### ¿`useEffect` es una notificación?
+
+No: `useEffect` decide **cuándo** se ejecuta algo, y `Alert` es **lo que se ve**. Además, hay dos tipos de aviso:
+
+| | Alerta dentro de la app | Notificación del sistema (push) |
+|---|---|---|
+| Dónde aparece | Encima de la app, mientras la usas | En la barra de notificaciones, aunque la app esté cerrada |
+| Cómo se hace | `Alert.alert` o `Modal` | `expo-notifications` + permisos del usuario |
+
 ---
 
 ## 🐛 Errores comunes (y cómo se arreglaron)
@@ -513,6 +608,11 @@ onPress={eliminarContacto(item.id)}          // ❌ se ejecuta al dibujar
 | La validación deja pasar campos vacíos | `&&` en lugar de `\|\|` | Usar `\|\|` |
 | `ListEmptyComponent` no se ve | Prop equivocada (el autocompletado engaña) | `ListHeaderComponent` |
 | `<Header titulo={123} />` no da error | El tipo estaba creado pero no conectado | `function Header(...: HeaderProps)` |
+| *Invalid hook call* | `useEffect` dentro de `agregarContacto` | Moverlo al nivel superior del componente |
+| Se ve `${contactos.length}` literal | Comillas simples `' '` | Backticks `` ` ` `` |
+| La alerta salta con cada tecla | `useEffect` sin arreglo de dependencias | Agregar `[contactos]` |
+| *Cannot access 'contactos' before initialization* | Efecto con `[contactos]` antes del `useState` | Estados primero, efectos después |
+| El contador se queda en 1 | `setSegundos(segundos + 1)` dentro del intervalo | `setSegundos((s) => s + 1)` |
 
 > 💡 TypeScript **no** detecta todo: `<view>` (existe en SVG), `() => { <Text/> }` o `alignItems` en `style` pasan el chequeo de tipos y fallan al ejecutar la app.
 
@@ -534,9 +634,11 @@ Guardar el progreso al terminar cada lección permite volver a una versión que 
 
 ## 🔜 Próximas lecciones
 
+- **Lección 10:** pedir datos a una API de internet (`fetch`, `async/await`, carga y errores)
+- **Lección 11:** pruebas unitarias (Jest + React Native Testing Library)
+- API propia con **Spring Boot + PostgreSQL** (Aiven) y conectarla a la app
 - Teclado que no tape los campos (`KeyboardAvoidingView`)
 - Guardar datos de forma permanente
-- Pedir datos a una API de internet
 
 ---
 
