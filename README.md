@@ -665,6 +665,40 @@ onPress={eliminarContacto(item.id)}          // ❌ se ejecuta al dibujar
 
 **Dentro del componente, arriba, antes del `return`.** Nunca fuera de la función, ni dentro de un `if` o de un `onPress`.
 
+### ¿Dónde están GET, POST, PUT y DELETE en `fetch`?
+
+**GET es el valor por defecto**: por eso `fetch(url)` no muestra ningún método. Los demás se indican en el **segundo parámetro** (objeto de opciones).
+
+| Método | Para qué | En Spring | En `fetch` |
+|---|---|---|---|
+| **GET** | Leer | `@GetMapping` | `fetch(url)` |
+| **POST** | Crear | `@PostMapping` + `@RequestBody` | `method: 'POST'` + `body` |
+| **PUT** | Reemplazar completo | `@PutMapping("/{id}")` | `method: 'PUT'` + `body` (todo el objeto) |
+| **PATCH** | Modificar algunos campos | `@PatchMapping("/{id}")` | `method: 'PATCH'` + `body` (solo lo que cambia) |
+| **DELETE** | Borrar | `@DeleteMapping("/{id}")` | `method: 'DELETE'` (sin body) |
+
+```tsx
+// POST: crear
+const respuesta = await fetch('https://jsonplaceholder.typicode.com/users', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',   // Sin esto, Spring responde 415 Unsupported Media Type
+    'Authorization': `Bearer ${token}`,  // Si la API pide JWT
+  },
+  body: JSON.stringify({ name: 'Angel', email: 'angel@mail.com' }), // objeto → texto JSON
+});
+if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`); // también aplica a POST/PUT/DELETE
+const creado = await respuesta.json(); // texto JSON → objeto
+
+// DELETE: el id va en la URL
+await fetch('https://jsonplaceholder.typicode.com/users/1', { method: 'DELETE' });
+```
+
+- `JSON.stringify(obj)` convierte objeto → texto (lo contrario de `.json()`). En Spring lo hace Jackson solo.
+- **Capa de servicio:** en apps reales los `fetch` no van sueltos en las pantallas, sino en `src/services/` (fuera de `src/app/`), con una `BASE_URL` única y funciones como `obtenerUsuarios()`, `crearUsuario()`, `eliminarUsuario(id)`. La pantalla ≈ Controller, el servicio ≈ cliente HTTP.
+- **axios** es una alternativa a `fetch`: convierte el JSON solo y **sí** lanza error con 404/500.
+- ⚠️ **JSONPlaceholder no guarda nada:** responde a POST/PUT/DELETE como si funcionaran, pero un GET posterior devuelve lo mismo. Para un CRUD real hace falta una API propia (Spring + PostgreSQL).
+
 ### ¿`useEffect` es una notificación?
 
 No: `useEffect` decide **cuándo** se ejecuta algo, y `Alert` es **lo que se ve**. Además, hay dos tipos de aviso:

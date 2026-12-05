@@ -1,17 +1,11 @@
 import Boton from '@/components/Boton'; // Nuestro botón reutilizable (lo usamos para "Reintentar")
 import Footer from '@/components/Footer'; // Nuestro pie de página
 import Header from '@/components/Header'; // Nuestro encabezado
+import { eliminarUsuario, obtenerUsuarios, type Usuario } from '@/services/usuarios';
 import { useEffect, useState } from 'react'; // useState: guardar estado. useEffect: ejecutar código al entrar
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native'; // ActivityIndicator: la ruedita de "cargando"
-
+import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from 'react-native'; // ActivityIndicator: la ruedita de "cargando"
 // Forma de cada usuario que llega de la API (solo los campos que usamos)
 // Los nombres deben ser EXACTAMENTE los del JSON (name, no nombre)
-type Usuario = {
-    id: number; // En esta API el id es número (en Contactos era string)
-    name: string; // Nombre
-    email: string; // Correo
-    phone: string; // Teléfono
-};
 
 /**
  * Pantalla de usuarios (ruta "/usuarios").
@@ -41,22 +35,48 @@ export default function Usuarios() { // export default: Expo Router usa esta fun
     async function cargarUsuarios() { // async: permite usar await adentro (≈ suspend fun en Kotlin)
         setCargando(true); // Vuelve a mostrar la ruedita (por si venimos de un error)
         setError(''); // Borra el error anterior (si no, el ternario seguiría mostrando el mensaje rojo)
-        try { // try: código que puede fallar
-            // fetch hace la petición GET; await espera la respuesta SIN congelar la app
-            const respuesta = await fetch('https://jsonplaceholder.typicode.com/users');
-            // fetch NO falla con 404 o 500: hay que revisarlo a mano (ok = status entre 200 y 299)
-            if (!respuesta.ok) {
-                throw new Error(`Error ${respuesta.status}`); // Lanzamos el error nosotros → salta al catch
-            }
-            // .json() convierte el texto JSON en objetos de JavaScript (también hay que esperarlo)
-            const datos: Usuario[] = await respuesta.json();
-            setUsuarios(datos); // Guarda la lista en el estado → la pantalla se redibuja con los usuarios
+        try {
+
+            const datos = await obtenerUsuarios(); // get /users el fetch, el ok y el json estan en servicios
+
+            setUsuarios(datos); // guarda la lista -> la pantalla se redibuja
         } catch (e) { // catch: se ejecuta si algo dentro del try falló
             setError('No se pudieron cargar los usuarios 😕'); // Mensaje para mostrar en pantalla
         } finally { // finally: se ejecuta SIEMPRE, haya fallado o no
             setCargando(false); // Ya terminó de cargar (con éxito o con error)
         }
     }
+
+
+    function confirmarBorrado(usuario: Usuario) {
+        Alert.alert(
+            'Borrar usuario', // titulo
+            `¿Seguro que quieres borrar a ${usuario.name}?`, // mensaje
+            [
+                // cancelar : solo cierre
+                { text: 'Cancelar', style: 'cancel' },
+                // borrar
+                { text: 'Borrar', style: 'destructive', onPress: () => borrar(usuario.id) },
+            ]
+        );
+    }
+
+
+
+
+    /**
+     * Hace el DELETE en la API y, si funciona, quita al usuario de la lista.
+     */
+    async function borrar(id: number) {
+        try {
+            await eliminarUsuario(id); // DELETE /users/{id}
+            // Forma con función (Lección 9): usa la lista ACTUAL, no la "foto" de antes del await
+            setUsuarios((lista) => lista.filter((u) => u.id !== id));
+        } catch (e) {
+            Alert.alert('Error', 'No se pudo borrar el usuario 😕'); // Si la API falla, avisamos
+        }
+    }
+
 
     // ---------- 4. LO QUE SE DIBUJA ----------
     return ( // Lo que devuelve la función es lo que se dibuja en pantalla
@@ -95,6 +115,7 @@ export default function Usuarios() { // export default: Expo Router usa esta fun
                                 <Text style={styles.nombre}>{item.name}</Text>
                                 <Text style={styles.email}>{item.email}</Text>
                             </View>
+                            <Boton texto='Borrar' color='#999' onPress={() => confirmarBorrado(item)} />
                         </View>
                     )}
                     ItemSeparatorComponent={() => <View style={styles.separador} />} // Línea entre cada fila
