@@ -21,6 +21,7 @@ Este README es el **apunte completo del curso**: cada lección tiene la explicac
 - [Lección 8: ScrollView](#lección-8-scrollview)
 - [Lección 9: useEffect y Alert](#lección-9-useeffect-y-alert)
 - [Lección 10: Pedir datos a una API con fetch](#lección-10-pedir-datos-a-una-api-con-fetch)
+- [Lección 11: CRUD completo (GET, POST, PUT, PATCH, DELETE)](#lección-11-crud-completo-get-post-put-patch-delete)
 - [Dudas frecuentes que surgieron](#-dudas-frecuentes-que-surgieron)
 - [Errores comunes (y cómo se arreglaron)](#-errores-comunes-y-cómo-se-arreglaron)
 - [Git y GitHub](#-git-y-github)
@@ -60,7 +61,9 @@ src/
 │   ├── perfil.tsx       ← "/perfil"     Perfil: foto, galería y texto con scroll
 │   ├── ajustes.tsx      ← "/ajustes"    Ajustes: botón para volver
 │   ├── contactos.tsx    ← "/contactos"  Lista de contactos con formulario y alertas
-│   └── usuarios.tsx     ← "/usuarios"   Usuarios traídos de una API (fetch)
+│   └── usuarios.tsx     ← "/usuarios"   CRUD de usuarios contra una API (GET/POST/PUT/PATCH/DELETE)
+├── services/            ← llamadas HTTP (capa de servicio, NO son rutas)
+│   └── usuarios.ts      ← obtener, crear, actualizar, marcarFavorito, eliminar
 └── components/          ← piezas reutilizables
     ├── Header.tsx       ← encabezado con menú (prop: titulo)
     ├── Footer.tsx       ← pie de página
@@ -601,6 +604,96 @@ useEffect(() => { cargarUsuarios(); }, []); // ✅ la función async va aparte
 
 ---
 
+## Lección 11: CRUD completo (GET, POST, PUT, PATCH, DELETE)
+
+📄 `src/services/usuarios.ts`, `src/app/usuarios.tsx`
+
+### Capa de servicio
+
+Todas las llamadas HTTP viven en `src/services/usuarios.ts` (fuera de `src/app/`, `.ts` porque no tiene JSX). La pantalla solo llama funciones: no sabe de URLs, headers ni `respuesta.ok`. **Pantalla ≈ Controller, servicio ≈ cliente HTTP.** Si mañana cambias a tu API Spring, solo cambia `BASE_URL`.
+
+```ts
+const BASE_URL = 'https://jsonplaceholder.typicode.com';
+
+export type Usuario = { id: number; name: string; email: string; phone: string; favorito?: boolean };
+export type NuevoUsuario = Omit<Usuario, 'id'>; // ≈ DTO de creación (sin id)
+
+export async function obtenerUsuarios(): Promise<Usuario[]> { ... }          // GET
+export async function crearUsuario(datos: NuevoUsuario): Promise<Usuario> { ... } // POST
+export async function actualizarUsuario(u: Usuario): Promise<Usuario> { ... }    // PUT
+export async function marcarFavorito(id: number, favorito: boolean) { ... }      // PATCH
+export async function eliminarUsuario(id: number): Promise<void> { ... }         // DELETE
+```
+
+- `export` / `import { ..., type Usuario }`: compartir funciones y tipos entre archivos.
+- `Promise<T>`: lo que devuelve una función `async` (≈ `suspend fun ...: T`, `CompletableFuture<T>`).
+- `Omit<T, 'campo'>`: el tipo sin ese campo. `Partial<T>`: todos los campos opcionales.
+- El servicio **lanza** errores (sin `try/catch`); la pantalla decide qué mostrar.
+
+### Cada método en la pantalla
+
+| Método | Acción | Cambio en el estado |
+|---|---|---|
+| **GET** | Al entrar / Reintentar | `setUsuarios(datos)` |
+| **POST** | Botón "Crear" | `setUsuarios((lista) => [nuevo, ...lista])` (agregar) |
+| **PUT** | "Editar" → "Guardar" | `lista.map((u) => u.id === act.id ? act : u)` (reemplazar) |
+| **PATCH** | Estrella ⭐ | `lista.map((u) => u.id === id ? { ...u, favorito } : u)` (un campo) |
+| **DELETE** | "Borrar" + confirmación | `lista.filter((u) => u.id !== id)` (quitar) |
+
+- **Primero el servidor, después la pantalla:** `await` a la API y recién ahí se cambia el estado. Si falla, la pantalla no muestra un cambio falso.
+- **Después de un `await`, usa la forma con función** `setUsuarios((lista) => ...)` (evita el closure obsoleto).
+
+### PUT vs PATCH
+
+| | PUT | PATCH |
+|---|---|---|
+| Qué mandas | El objeto **completo** (`{ ...editando, name, email }`) | **Solo** lo que cambia (`{ favorito }`) |
+| Si falta un campo | Una API real lo **borra** | No se toca |
+| Caso típico | Formulario de edición | Interruptor (favorito, activo, leído) |
+
+### Un formulario para crear y editar
+
+```tsx
+const [editando, setEditando] = useState<Usuario | null>(null); // null = modo crear
+
+{editando ? (
+  <View style={styles.botones}>
+    <Boton texto="Guardar" onPress={guardarEdicion} />   // PUT
+    <Boton texto="Cancelar" onPress={limpiarFormulario} />
+  </View>
+) : (
+  <Boton texto="Crear" onPress={crear} />               // POST
+)}
+```
+
+- `Usuario | null` ≈ `Usuario?` en Kotlin.
+- `if (!editando) return;` → después de esa línea TypeScript sabe que `editando` no es `null` (≈ smart cast).
+- El formulario va **fuera** de la `FlatList`: dentro de un `ListHeaderComponent={() => ...}` el teclado se cierra con cada letra.
+
+### Otros conceptos
+
+- **`hitSlop={10}`** en un `Pressable`: agranda el área táctil sin cambiar cómo se ve.
+- **`!usuario.favorito`**: invierte el valor (`undefined → true`, `true → false`) = alternar (*toggle*).
+- **`catch { }`** sin `(e)` es válido si no usas el error.
+
+### ⚠️ Limitaciones de la API falsa (JSONPlaceholder)
+
+- No guarda nada: al volver a entrar, todo vuelve a como estaba.
+- El POST siempre devuelve `id: 11` → usamos `{ ...creado, id: Date.now() }` para no repetir keys.
+- Editar un usuario creado en la app da **error 500** (no existe en el servidor). El `catch` lo maneja.
+- La respuesta del PATCH trae los datos originales del servidor → solo cambiamos `favorito` en la pantalla.
+
+Con una API propia (Spring + PostgreSQL) nada de esto pasa.
+
+### Ejercicios realizados
+
+- ✅ Parte A: capa de servicio, GET con el servicio y DELETE con confirmación
+- ✅ Parte B: formulario para crear (POST)
+- ✅ Parte C: editar con el mismo formulario (PUT)
+- ✅ Bonus: marcar favorito con la estrella (PATCH)
+
+---
+
 ## ❓ Dudas frecuentes que surgieron
 
 ### ¿Los estilos van en el mismo archivo o en uno aparte?
@@ -736,6 +829,10 @@ No: `useEffect` decide **cuándo** se ejecuta algo, y `Alert` es **lo que se ve*
 | *Text strings must be rendered...* por un `;` | `)};` dentro del JSX: el `;` es texto | `)}` sin punto y coma |
 | Se ve `Error [object Promise]` | `${respuesta.json()}` en el mensaje | `${respuesta.status}` |
 | Espacio extra en un texto | `> {item.name}` o `Usuarios </Link>` | Sin espacios junto a las etiquetas |
+| Un botón no hace nada / no aparece | La función existe pero **nadie la llama** (faltaba el botón en la fila) | Preguntarse "¿quién llama a esta función?" (VS Code la muestra en gris) |
+| La explicación no aparece al pasar el mouse | Comentario `/* */` (un asterisco) | JSDoc: `/** */` (dos asteriscos) |
+| *Encountered two children with the same key* | El POST de JSONPlaceholder siempre devuelve `id: 11` | Id único: `{ ...creado, id: Date.now() }` |
+| Error al editar un usuario recién creado | La API falsa no lo guardó (500) | Normal con API falsa; el `catch` lo maneja |
 
 > 💡 TypeScript **no** detecta todo: `<view>` (existe en SVG), `() => { <Text/> }` o `alignItems` en `style` pasan el chequeo de tipos y fallan al ejecutar la app.
 
@@ -757,7 +854,7 @@ Guardar el progreso al terminar cada lección permite volver a una versión que 
 
 ## 🔜 Próximas lecciones
 
-- **Lección 11:** pruebas unitarias (Jest + React Native Testing Library)
+- **Lección 12:** pruebas unitarias (Jest + React Native Testing Library)
 - API propia con **Spring Boot + PostgreSQL** (Aiven) y conectarla a la app
 - Teclado que no tape los campos (`KeyboardAvoidingView`)
 - Guardar datos de forma permanente
