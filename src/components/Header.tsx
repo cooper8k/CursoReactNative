@@ -36,7 +36,9 @@ export default function Header({ titulo = 'My app' }: HeaderProps) { // Recibe t
             Perfil
           </Link>
           {/* Navega a src/app/ajustes.tsx */}
-          <Link href="/ajustes" style={styles.menuItem} >Ajuste </Link>
+          <Link href="/ajustes" style={styles.menuItem}>Ajustes</Link>
+          {/* Navega a src/app/usuarios.tsx (datos traídos de una API) */}
+          <Link href="/usuarios" style={styles.menuItem}>Usuarios</Link>
         </View>
       </View>
     </SafeAreaView>

@@ -20,6 +20,7 @@ Este README es el **apunte completo del curso**: cada lección tiene la explicac
 - [Lección 7: Formularios con TextInput](#lección-7-formularios-con-textinput)
 - [Lección 8: ScrollView](#lección-8-scrollview)
 - [Lección 9: useEffect y Alert](#lección-9-useeffect-y-alert)
+- [Lección 10: Pedir datos a una API con fetch](#lección-10-pedir-datos-a-una-api-con-fetch)
 - [Dudas frecuentes que surgieron](#-dudas-frecuentes-que-surgieron)
 - [Errores comunes (y cómo se arreglaron)](#-errores-comunes-y-cómo-se-arreglaron)
 - [Git y GitHub](#-git-y-github)
@@ -58,7 +59,8 @@ src/
 │   ├── index.tsx        ← "/"           Inicio: saludo, contador y botones
 │   ├── perfil.tsx       ← "/perfil"     Perfil: foto, galería y texto con scroll
 │   ├── ajustes.tsx      ← "/ajustes"    Ajustes: botón para volver
-│   └── contactos.tsx    ← "/contactos"  Lista de contactos con formulario
+│   ├── contactos.tsx    ← "/contactos"  Lista de contactos con formulario y alertas
+│   └── usuarios.tsx     ← "/usuarios"   Usuarios traídos de una API (fetch)
 └── components/          ← piezas reutilizables
     ├── Header.tsx       ← encabezado con menú (prop: titulo)
     ├── Footer.tsx       ← pie de página
@@ -517,6 +519,88 @@ useEffect(() => {
 
 ---
 
+## Lección 10: Pedir datos a una API con fetch
+
+📄 `src/app/usuarios.tsx`, `src/components/Header.tsx`
+
+Los datos ya no están escritos en el código: se piden a un **servidor**. Usamos [JSONPlaceholder](https://jsonplaceholder.typicode.com/users), una API pública de prueba que devuelve JSON igual que un `@RestController` de Spring.
+
+### `fetch` + `async / await`
+
+```tsx
+async function cargarUsuarios() {                // async ≈ suspend fun en Kotlin
+  const respuesta = await fetch(url);            // 1. Petición GET (espera SIN congelar la app)
+  const datos: Usuario[] = await respuesta.json(); // 2. Lee el cuerpo y lo convierte en objetos
+}
+```
+
+| Tú ya conoces | Aquí |
+|---|---|
+| Spring `RestTemplate.getForObject(...)` | `fetch(url)` + `.json()` |
+| Kotlin `suspend fun` / `delay(1500)` | `async function` / `await new Promise((r) => setTimeout(r, 1500))` |
+| DTO / `data class` | `type Usuario = { ... }` (nombres **iguales** al JSON) |
+
+### Manejo de errores
+
+```tsx
+try {
+  const respuesta = await fetch(url);
+  if (!respuesta.ok) {                            // ⚠️ fetch NO falla con 404/500
+    throw new Error(`Error ${respuesta.status}`); // lo lanzamos nosotros → catch
+  }
+  setUsuarios(await respuesta.json());
+} catch (e) {
+  setError('No se pudieron cargar los usuarios');
+} finally {
+  setCargando(false);                             // SIEMPRE: si no, la ruedita gira para siempre
+}
+```
+
+- `fetch` solo lanza error si **no hay conexión**. Con 404 o 500 hay que revisar `respuesta.ok` (status 200-299).
+- **Probar errores a propósito:** URL mala (`/userss`) o modo avión.
+
+### Los 3 estados de una pantalla con datos
+
+```tsx
+const [usuarios, setUsuarios] = useState<Usuario[]>([]); // <Usuario[]>: tipo explícito porque empieza vacío
+const [cargando, setCargando] = useState(true);
+const [error, setError] = useState('');
+```
+
+```tsx
+{cargando ? (
+  <ActivityIndicator size="large" />              // ⏳ cargando
+) : error !== '' ? (
+  <Text style={styles.error}>{error}</Text>       // ❌ error
+) : (
+  <FlatList data={usuarios} ... />                // ✅ listo
+)}
+```
+
+- **Ternario `? :`** = "si esto, A; si no, B". Encadenado ≈ `when { }` de Kotlin.
+- Usamos ternario (y no `if (cargando) return ...`) para que **Header y Footer se vean siempre**.
+- `ActivityIndicator` es la ruedita de carga (≈ `CircularProgressIndicator`).
+
+### `useEffect` no puede ser `async`
+
+```tsx
+useEffect(async () => { ... }, []);   // ❌
+useEffect(() => { cargarUsuarios(); }, []); // ✅ la función async va aparte
+```
+
+### Reintentar
+
+`cargarUsuarios` resetea **su propio estado** al empezar (`setCargando(true)` + `setError('')`), así cualquiera puede llamarla: el `useEffect` al entrar o el botón `<Boton texto="Reintentar" onPress={cargarUsuarios} />`.
+
+### Ejercicios realizados
+
+- ✅ Pantalla Usuarios con `fetch`, `try/catch/finally` y `FlatList`
+- ✅ Estados de cargando (`ActivityIndicator`) y error, probados con URL mala y retraso artificial
+- ✅ Link "Usuarios" en el Header (accesible desde cualquier pantalla)
+- ✅ Bonus: botón "Reintentar"
+
+---
+
 ## ❓ Dudas frecuentes que surgieron
 
 ### ¿Los estilos van en el mismo archivo o en uno aparte?
@@ -613,6 +697,11 @@ No: `useEffect` decide **cuándo** se ejecuta algo, y `Alert` es **lo que se ve*
 | La alerta salta con cada tecla | `useEffect` sin arreglo de dependencias | Agregar `[contactos]` |
 | *Cannot access 'contactos' before initialization* | Efecto con `[contactos]` antes del `useState` | Estados primero, efectos después |
 | El contador se queda en 1 | `setSegundos(segundos + 1)` dentro del intervalo | `setSegundos((s) => s + 1)` |
+| Pantalla en blanco (sin error de TS) | El `return (` del JSX quedó **dentro** de `cargarUsuarios` por una `}` mal puesta | Cerrar la función antes del `return`; el `return` va al nivel de los `useState` |
+| *')' expected* | Faltaba `)}` al final del ternario | Cerrar cada `(` y `{` abiertos |
+| *Text strings must be rendered...* por un `;` | `)};` dentro del JSX: el `;` es texto | `)}` sin punto y coma |
+| Se ve `Error [object Promise]` | `${respuesta.json()}` en el mensaje | `${respuesta.status}` |
+| Espacio extra en un texto | `> {item.name}` o `Usuarios </Link>` | Sin espacios junto a las etiquetas |
 
 > 💡 TypeScript **no** detecta todo: `<view>` (existe en SVG), `() => { <Text/> }` o `alignItems` en `style` pasan el chequeo de tipos y fallan al ejecutar la app.
 
@@ -634,7 +723,6 @@ Guardar el progreso al terminar cada lección permite volver a una versión que 
 
 ## 🔜 Próximas lecciones
 
-- **Lección 10:** pedir datos a una API de internet (`fetch`, `async/await`, carga y errores)
 - **Lección 11:** pruebas unitarias (Jest + React Native Testing Library)
 - API propia con **Spring Boot + PostgreSQL** (Aiven) y conectarla a la app
 - Teclado que no tape los campos (`KeyboardAvoidingView`)
