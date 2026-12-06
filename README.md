@@ -22,6 +22,7 @@ Este README es el **apunte completo del curso**: cada lección tiene la explicac
 - [Lección 9: useEffect y Alert](#lección-9-useeffect-y-alert)
 - [Lección 10: Pedir datos a una API con fetch](#lección-10-pedir-datos-a-una-api-con-fetch)
 - [Lección 11: CRUD completo (GET, POST, PUT, PATCH, DELETE)](#lección-11-crud-completo-get-post-put-patch-delete)
+- [Lección 12: Pruebas con Jest](#lección-12-pruebas-con-jest)
 - [Dudas frecuentes que surgieron](#-dudas-frecuentes-que-surgieron)
 - [Errores comunes (y cómo se arreglaron)](#-errores-comunes-y-cómo-se-arreglaron)
 - [Git y GitHub](#-git-y-github)
@@ -35,6 +36,7 @@ Este README es el **apunte completo del curso**: cada lección tiene la explicac
 - [React Native](https://reactnative.dev) 0.88 + React 19
 - [Expo Router](https://docs.expo.dev/router/introduction/): navegación basada en archivos
 - TypeScript
+- [Jest](https://jestjs.io) + [React Native Testing Library](https://callstack.github.io/react-native-testing-library/): pruebas
 
 ## 🚀 Cómo ejecutarlo
 
@@ -49,6 +51,18 @@ Para comprobar que no hay errores de tipos:
 
 ```bash
 npx tsc --noEmit
+```
+
+Para revisar el estilo del código (lint):
+
+```bash
+npx eslint .      # usa eslint.config.js (ignora la carpeta example/)
+```
+
+Para correr las pruebas (Lección 12):
+
+```bash
+npm test          # se queda escuchando; sale con q
 ```
 
 ## 🗂️ Estructura del proyecto
@@ -68,6 +82,10 @@ src/
     ├── Header.tsx       ← encabezado con menú (prop: titulo)
     ├── Footer.tsx       ← pie de página
     └── Boton.tsx        ← botón (props: texto, onPress, color)
+
+__tests__/               ← pruebas con Jest (fuera de src/app)
+├── usuarios-test.ts     ← pruebas del servicio de usuarios (fetch falso)
+└── Boton-test.tsx       ← pruebas del componente Boton
 ```
 
 > ⚠️ En Expo Router, **todo archivo dentro de `src/app/` se convierte en una ruta**. Por eso los componentes, estilos y utilidades van **fuera** de esa carpeta.
@@ -694,6 +712,183 @@ Con una API propia (Spring + PostgreSQL) nada de esto pasa.
 
 ---
 
+## Lección 12: Pruebas con Jest
+
+Una **prueba** (test) es código que revisa que otro código hace lo que debe. Si mañana cambias algo y lo rompes sin darte cuenta, la prueba falla y te avisa.
+
+> 🧠 Si vienes de Java: **Jest ≈ JUnit + Mockito**, en una sola herramienta.
+
+### Configuración paso a paso
+
+#### Paso 1: Instalar los paquetes
+
+```bash
+npx expo install jest-expo jest @types/jest @testing-library/react-native "--" --dev
+```
+
+| Paquete | Para qué sirve |
+|---|---|
+| `jest` | El motor de pruebas: encuentra los tests, los ejecuta y muestra el resultado (≈ JUnit) |
+| `jest-expo` | Configuración de Jest lista para Expo: sabe leer TypeScript, JSX y los módulos nativos |
+| `@types/jest` | Los **tipos** de TypeScript: sin ellos `describe`, `test` o `expect` salen en rojo |
+| `@testing-library/react-native` | Sirve para probar **componentes**: los dibuja, busca textos y simula toques |
+
+- `"--" --dev` le pasa `--dev` a npm para guardarlos en **`devDependencies`**: solo se usan al desarrollar y **no van dentro de la app**.
+- Se usa `npx expo install` (y no `npm install`) porque elige las versiones compatibles con el SDK de Expo. Por ejemplo, `jest-expo` **58** va con Expo SDK **58**.
+
+> ⚠️ **Si `expo install` falla en Windows** con *Cannot find module '...\node_modules\npm\bin\npm-cli.js'*, instala con npm directamente. Usa las mismas versiones que Expo eligió (aparecen en el `package.json`):
+>
+> ```bash
+> npm install --save-dev jest-expo@~58.0.16 jest@~30.5.2 @types/jest@30.0.0 @testing-library/react-native
+> ```
+>
+> Si los paquetes quedaron en `dependencies`, este comando también los mueve a `devDependencies`.
+
+#### Paso 2: `package.json`, el script y el preset
+
+```json
+"scripts": {
+  "lint": "expo lint",
+  "test": "jest --watchAll"
+},
+"jest": {
+  "preset": "jest-expo"
+},
+```
+
+- **`"test": "jest --watchAll"`** crea el comando `npm test`. Con `--watchAll`, Jest se queda escuchando y **vuelve a correr las pruebas cada vez que guardas** un archivo. Se sale con `q`.
+- **`"jest": { "preset": "jest-expo" }`** le dice a Jest: "este es un proyecto de Expo, usa su configuración". Sin esto, Jest no entiende el código de React Native y falla.
+- ⚠️ Cuidado con las **comas**: en JSON cada elemento lleva coma **excepto el último**.
+
+#### Paso 3: `tsconfig.json`, los tipos de Jest
+
+```json
+"compilerOptions": {
+  "strict": true,
+  "types": ["jest"],
+  ...
+}
+```
+
+- Le dice a TypeScript que cargue los tipos de Jest. Así `describe`, `test`, `expect`, `beforeEach` y `jest.fn()` existen en el editor, con autocompletado.
+- Sin esta línea, el editor muestra *Cannot find name 'describe'*, aunque las pruebas igual correrían.
+
+#### Paso 4: ¿Dónde van los tests?
+
+```
+__tests__/              ← en la raíz del proyecto, FUERA de src/app
+└── usuarios-test.ts    ← el nombre termina en -test.ts (o -test.tsx si hay JSX)
+```
+
+- Jest busca solo los archivos dentro de `__tests__/` y los que terminan en `-test`, `.test` o `.spec`.
+- **Nunca dentro de `src/app/`**, porque Expo Router convertiría el test en una pantalla.
+- Separar los tests del código es la misma idea que `src/main` y `src/test` en Maven.
+
+#### Paso 5: Correr las pruebas
+
+```bash
+npm test
+```
+
+```
+PASS  __tests__/usuarios-test.ts
+PASS  __tests__/Boton-test.tsx
+Tests: 5 passed, 5 total
+```
+
+### Anatomía de un test: preparar, actuar, comprobar
+
+Cada test sigue el patrón **AAA**:
+
+```ts
+test('devuelve la lista de usuarios cuando el servidor responde OK', async () => {
+    // ARRANGE (preparar): datos y mocks
+    const usuariosFalsos = [{ id: 1, name: 'Ana', email: 'ana@mail.com', phone: '111' }];
+    (fetch as jest.Mock).mockResolvedValue(respuestaFalsa(usuariosFalsos));
+
+    // ACT (actuar): llamar a la función real
+    const resultado = await obtenerUsuarios();
+
+    // ASSERT (comprobar): ¿hizo lo que debía?
+    expect(resultado).toEqual(usuariosFalsos);
+});
+```
+
+### Jest vs JUnit + Mockito
+
+| Jest | JUnit / Mockito | Qué hace |
+|---|---|---|
+| `describe('...', () => {})` | Clase de test | Agrupa tests relacionados |
+| `test('...', async () => {})` | `@Test` | Un caso de prueba |
+| `beforeEach(() => {})` | `@BeforeEach` | Se ejecuta antes de cada test |
+| `jest.fn()` | `mock()` | Función falsa que recuerda cómo la llamaron |
+| `.mockResolvedValue(x)` | `when(...).thenReturn(x)` | Qué devuelve el mock (como promesa) |
+| `expect(a).toEqual(b)` | `assertEquals` | Mismo **contenido** (`.equals()`) |
+| `expect(a).toBe(b)` | `assertSame` | **Mismo** objeto/valor (`==`) |
+| `toHaveBeenCalledTimes(1)` | `verify(m, times(1))` | Cuántas veces se llamó |
+| `toHaveBeenCalledWith(x)` | `verify(m).metodo(x)` | Con qué argumentos se llamó |
+| `.not.toHaveBeenCalled()` | `verify(m, never())` | Nunca se llamó |
+| `await expect(p).rejects.toThrow('msg')` | `assertThrows` | La promesa falla con ese error |
+
+### Probar un servicio: `fetch` falso
+
+Los tests **no deben depender de internet**: serían lentos y fallarían si la API se cae. Por eso reemplazamos `fetch` por un mock y nosotros decidimos qué "responde el servidor":
+
+```ts
+// Respuesta falsa con lo único que usa el servicio: ok, status y json()
+function respuestaFalsa(datos: unknown, ok = true, status = 200) {
+    return { ok, status, json: async () => datos };
+}
+
+// Antes de cada test, fetch es un mock nuevo y limpio
+beforeEach(() => {
+    globalThis.fetch = jest.fn();
+});
+```
+
+- **Camino feliz:** `respuestaFalsa(usuariosFalsos)`. Se comprueban los datos y la URL llamada.
+- **Camino triste:** `respuestaFalsa(null, false, 404)`, con `await expect(obtenerUsuarios()).rejects.toThrow('Error 404')`.
+- ⚠️ El **`await`** antes de `expect(...).rejects` es obligatorio. Sin él, el test termina antes de que la promesa falle y **pasa aunque esté mal**.
+- `(fetch as jest.Mock)` le dice a TypeScript que ese `fetch` es un mock, para poder usar `mockResolvedValue`.
+- Se usa **`globalThis`** y no `global`: `global` solo existe en Node y TypeScript no lo conoce.
+
+### Probar un componente: Testing Library
+
+```tsx
+import { fireEvent, render, screen } from '@testing-library/react-native';
+
+import Boton from '@/components/Boton';
+
+test('llama a onPress al tocarlo', async () => {
+    const alTocar = jest.fn();                               // espía
+    await render(<Boton texto="Guardar" onPress={alTocar} />); // dibuja en memoria
+
+    await fireEvent.press(screen.getByText('Guardar'));      // simula el toque
+
+    expect(alTocar).toHaveBeenCalledTimes(1);
+});
+```
+
+| Herramienta | Qué hace |
+|---|---|
+| `render(<X />)` | Dibuja el componente en memoria (sin teléfono). En la v14 es **asíncrono**: `await render(...)` |
+| `screen.getByText('...')` | Busca el elemento con ese texto. Si no existe, **lanza error** y el test falla |
+| `fireEvent.press(el)` | Simula un toque. También lleva `await` |
+| `<>...</>` | Fragment: para dibujar varios componentes en un solo `render` |
+
+> 🧠 Testing Library prueba **lo que ve y hace el usuario** ("ve *Guardar*, lo toca, pasa algo"), no cómo está hecho el componente por dentro (Pressable, estilos...). Así los tests no se rompen al cambiar detalles internos.
+
+> 💡 **¿El test de verdad comprueba algo?** Rómpelo a propósito: cambia `'Ana'` por `'Pedro'` solo en el `expect`. Si sigue en verde, el test no sirve.
+
+### Ejercicios realizados
+
+- ✅ Configuración: paquetes, script `test`, preset `jest-expo` y tipos en `tsconfig.json`
+- ✅ Ejercicio 1: tests del servicio `obtenerUsuarios` con `fetch` falso (OK y error 404)
+- ✅ Ejercicio 2: tests del componente `Boton` (muestra el texto y llama a `onPress`)
+- ✅ Bonus: dos botones, solo se ejecuta la función del que se toca
+
+---
+
 ## ❓ Dudas frecuentes que surgieron
 
 ### ¿Los estilos van en el mismo archivo o en uno aparte?
@@ -833,6 +1028,10 @@ No: `useEffect` decide **cuándo** se ejecuta algo, y `Alert` es **lo que se ve*
 | La explicación no aparece al pasar el mouse | Comentario `/* */` (un asterisco) | JSDoc: `/** */` (dos asteriscos) |
 | *Encountered two children with the same key* | El POST de JSONPlaceholder siempre devuelve `id: 11` | Id único: `{ ...creado, id: Date.now() }` |
 | Error al editar un usuario recién creado | La API falsa no lo guardó (500) | Normal con API falsa; el `catch` lo maneja |
+| *Cannot find name 'beforeEach'* / *'jest'* | Jest no estaba instalado o faltaba `"types": ["jest"]` | Instalar los paquetes (Paso 1) y configurar `tsconfig.json` (Paso 3) |
+| *Cannot find module '...\node_modules\npm\bin\npm-cli.js'* | `npx expo install` no encontró npm en Windows | `npm install --save-dev` con las versiones que eligió Expo |
+| *Cannot find name 'global'* (pero los tests pasan) | `global` es de Node y `"types": ["jest"]` no carga los tipos de Node | `globalThis.fetch = jest.fn()` |
+| Los cambios del test "no existen" | El archivo no estaba guardado | Ctrl+S (la pestaña muestra ● si falta guardar) |
 
 > 💡 TypeScript **no** detecta todo: `<view>` (existe en SVG), `() => { <Text/> }` o `alignItems` en `style` pasan el chequeo de tipos y fallan al ejecutar la app.
 
@@ -854,7 +1053,6 @@ Guardar el progreso al terminar cada lección permite volver a una versión que 
 
 ## 🔜 Próximas lecciones
 
-- **Lección 12:** pruebas unitarias (Jest + React Native Testing Library)
 - API propia con **Spring Boot + PostgreSQL** (Aiven) y conectarla a la app
 - Teclado que no tape los campos (`KeyboardAvoidingView`)
 - Guardar datos de forma permanente
