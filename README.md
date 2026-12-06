@@ -23,6 +23,7 @@ Este README es el **apunte completo del curso**: cada lección tiene la explicac
 - [Lección 10: Pedir datos a una API con fetch](#lección-10-pedir-datos-a-una-api-con-fetch)
 - [Lección 11: CRUD completo (GET, POST, PUT, PATCH, DELETE)](#lección-11-crud-completo-get-post-put-patch-delete)
 - [Lección 12: Pruebas con Jest](#lección-12-pruebas-con-jest)
+- [Lección 13: Conectar la app a una API real (microservicio propio)](#lección-13-conectar-la-app-a-una-api-real-microservicio-propio)
 - [Dudas frecuentes que surgieron](#-dudas-frecuentes-que-surgieron)
 - [Errores comunes (y cómo se arreglaron)](#-errores-comunes-y-cómo-se-arreglaron)
 - [Git y GitHub](#-git-y-github)
@@ -75,9 +76,11 @@ src/
 │   ├── perfil.tsx       ← "/perfil"     Perfil: foto, galería y texto con scroll
 │   ├── ajustes.tsx      ← "/ajustes"    Ajustes: botón para volver
 │   ├── contactos.tsx    ← "/contactos"  Lista de contactos con formulario y alertas
-│   └── usuarios.tsx     ← "/usuarios"   CRUD de usuarios contra una API (GET/POST/PUT/PATCH/DELETE)
+│   ├── usuarios.tsx     ← "/usuarios"   CRUD de usuarios contra una API (GET/POST/PUT/PATCH/DELETE)
+│   └── productos.tsx    ← "/productos"  Productos del microservicio propio en Spring
 ├── services/            ← llamadas HTTP (capa de servicio, NO son rutas)
-│   └── usuarios.ts      ← obtener, crear, actualizar, marcarFavorito, eliminar
+│   ├── usuarios.ts      ← obtener, crear, actualizar, marcarFavorito, eliminar (JSONPlaceholder)
+│   └── productos.ts     ← obtener, crear, actualizar, eliminar (Spring en la PC)
 └── components/          ← piezas reutilizables
     ├── Header.tsx       ← encabezado con menú (prop: titulo)
     ├── Footer.tsx       ← pie de página
@@ -889,6 +892,66 @@ test('llama a onPress al tocarlo', async () => {
 
 ---
 
+## Lección 13: Conectar la app a una API real (microservicio propio)
+
+Hasta ahora usábamos JSONPlaceholder, una API falsa que no guarda nada. Ahora la app consume un **microservicio de productos en Spring Boot**, sin autenticación, que corre en la PC y guarda de verdad en la base de datos.
+
+### El contrato de la API
+
+| Método | Ruta | Body | Función del servicio |
+|---|---|---|---|
+| GET | `/api/productos` | — | `obtenerProductos()` |
+| POST | `/api/productos` | `{ nombre, descripcion, precio }` | `crearProducto(datos)` |
+| PUT | `/api/productos/{id}` | `{ nombre, descripcion, precio }` | `actualizarProducto(id, datos)` |
+| DELETE | `/api/productos/{id}` | — | `eliminarProducto(id)` |
+
+Se copia el **mismo patrón** de la Lección 11 (`src/services/usuarios.ts`) y se adapta a los campos de la API nueva:
+
+```ts
+export type Producto = { id: number; nombre: string; descripcion: string; precio: number };
+export type NuevoProducto = Omit<Producto, 'id'>; // ≈ DTO de entrada: sin id
+```
+
+- **De `curl` a `fetch`:** `-X POST` es `method`, `-H` es `headers` y `-d` es `body`. Es la misma petición.
+- **PUT con el id en la URL y los datos sin id en el body**, así que `actualizarProducto` recibe los dos por separado.
+- **DELETE sin `.json()`:** Spring responde vacío (204) y leer un body vacío lanza *Unexpected end of JSON input*.
+
+### ⚠️ `localhost` no funciona desde el celular
+
+En el celular, `localhost` es **el propio celular**, no la PC. Por eso se usa la **IP de la PC en el WiFi**:
+
+```ts
+const BASE_URL = 'http://192.168.101.18:8080/api/productos';
+```
+
+- La IP se ve con `ipconfig` → "Dirección IPv4". Si cambias de WiFi, cambia la IP.
+- El celular tiene que estar en el **mismo WiFi** que la PC.
+- Si aun así no conecta, puede ser el **Firewall de Windows**, que bloquea el puerto 8080.
+- **CORS**: solo afecta al **navegador** (`w`). En Expo Go no importa. Para probar en la web, el controller de Spring necesita `@CrossOrigin`.
+
+### Rutas tipadas de Expo Router
+
+Al crear `src/app/productos.tsx`, el `<Link href="/productos">` daba error de TypeScript. Expo Router genera la lista de rutas válidas (`.expo/types/router.d.ts`) **solo cuando el servidor está corriendo**. Solución: `npx expo start` (y si sigue en rojo, *TypeScript: Restart TS Server* en VS Code).
+
+### Menú con scroll horizontal
+
+Con 5 enlaces el menú del Header no cabía en el celular, así que quedó dentro de un `ScrollView horizontal`:
+
+```tsx
+<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.menu}>
+  {/* ...Links... */}
+</ScrollView>
+```
+
+### Ejercicios realizados
+
+- ✅ Servicio `src/services/productos.ts` con las 4 funciones CRUD
+- ✅ Parte A: pantalla `/productos` con GET, 3 estados y `ListEmptyComponent`
+- ✅ Enlace en el Header con menú deslizable
+- ⏳ Parte B: formulario para crear (POST), editar (PUT) y borrar (DELETE)
+
+---
+
 ## ❓ Dudas frecuentes que surgieron
 
 ### ¿Los estilos van en el mismo archivo o en uno aparte?
@@ -1032,6 +1095,8 @@ No: `useEffect` decide **cuándo** se ejecuta algo, y `Alert` es **lo que se ve*
 | *Cannot find module '...\node_modules\npm\bin\npm-cli.js'* | `npx expo install` no encontró npm en Windows | `npm install --save-dev` con las versiones que eligió Expo |
 | *Cannot find name 'global'* (pero los tests pasan) | `global` es de Node y `"types": ["jest"]` no carga los tipos de Node | `globalThis.fetch = jest.fn()` |
 | Los cambios del test "no existen" | El archivo no estaba guardado | Ctrl+S (la pestaña muestra ● si falta guardar) |
+| *Type '"/productos"' is not assignable to type ...* | La lista de rutas tipadas estaba desactualizada | `npx expo start` (regenera las rutas) |
+| El menú del Header no cabe en el celular | Demasiados enlaces en una fila | `ScrollView horizontal` |
 
 > 💡 TypeScript **no** detecta todo: `<view>` (existe en SVG), `() => { <Text/> }` o `alignItems` en `style` pasan el chequeo de tipos y fallan al ejecutar la app.
 
@@ -1053,7 +1118,7 @@ Guardar el progreso al terminar cada lección permite volver a una versión que 
 
 ## 🔜 Próximas lecciones
 
-- API propia con **Spring Boot + PostgreSQL** (Aiven) y conectarla a la app
+- **Lección 13 (parte B):** crear, editar y borrar productos desde la app
 - Teclado que no tape los campos (`KeyboardAvoidingView`)
 - Guardar datos de forma permanente
 

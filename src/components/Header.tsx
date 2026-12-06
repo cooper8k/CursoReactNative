@@ -1,15 +1,16 @@
 import { Link } from 'expo-router'; // Link: texto que navega a otra pantalla al tocarlo
-import { Image, StyleSheet, Text, View } from 'react-native'; // Componentes básicos de React Native
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native'; // Componentes básicos de React Native
 import { SafeAreaView } from 'react-native-safe-area-context'; // Evita que el contenido quede bajo el notch o la barra de estado
-
 
 // Tipo de las props: describe QUÉ datos recibe el Header desde afuera
 type HeaderProps = {
   titulo?: string; // titulo opcional (el ? permite no pasarlo)
 };
+
 /**
  * Encabezado de la app, se muestra arriba en todas las pantallas.
- * A la izquierda: logo y nombre. A la derecha: menú con enlaces a Inicio, Perfil y Ajustes.
+ * A la izquierda: logo y nombre. A la derecha: menú deslizable con enlaces a
+ * Inicio, Perfil, Ajustes, Usuarios y Productos.
  */
 export default function Header({ titulo = 'My app' }: HeaderProps) { // Recibe titulo; si no se pasa, usa 'My app' por defecto
   return ( // Lo que devuelve la función es lo que se dibuja
@@ -25,8 +26,9 @@ export default function Header({ titulo = 'My app' }: HeaderProps) { // Recibe t
           <Text style={styles.titulo}>{titulo}</Text>
         </View>
 
-        {/* Derecha: menú de enlaces en fila */}
-        <View style={styles.menu}>
+        {/* Derecha: menú con scroll horizontal (si los enlaces no caben, se desliza con el dedo) */}
+        {/* contentContainerStyle: estilo de la caja INTERNA, la que se desliza (Lección 8) */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.menu}>
           {/* dismissTo: vuelve atrás hasta Inicio en vez de apilar otra pantalla encima */}
           <Link dismissTo href="/" style={styles.menuItem}>
             Inicio
@@ -39,7 +41,9 @@ export default function Header({ titulo = 'My app' }: HeaderProps) { // Recibe t
           <Link href="/ajustes" style={styles.menuItem}>Ajustes</Link>
           {/* Navega a src/app/usuarios.tsx (datos traídos de una API) */}
           <Link href="/usuarios" style={styles.menuItem}>Usuarios</Link>
-        </View>
+          {/* Navega a src/app/productos.tsx (datos del microservicio propio en Spring) */}
+          <Link href="/productos" style={styles.menuItem}>Productos</Link>
+        </ScrollView>
       </View>
     </SafeAreaView>
   );
