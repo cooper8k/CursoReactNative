@@ -943,12 +943,96 @@ Con 5 enlaces el menú del Header no cabía en el celular, así que quedó dentr
 </ScrollView>
 ```
 
+### Parte B: crear, editar y borrar
+
+Es el mismo patrón de la Lección 11, pero ahora **el servidor guarda de verdad**. Un solo formulario sirve para crear y para editar. El estado `editando` decide cuál de los dos modos está activo:
+
+```tsx
+const [precio, setPrecio] = useState('');                         // El precio es TEXTO en el formulario
+const [editando, setEditando] = useState<Producto | null>(null);  // null = modo crear
+```
+
+```tsx
+{editando ? (
+    <View style={styles.botones}>
+        <Boton texto="Guardar" onPress={guardarEdicion} />   {/* PUT */}
+        <Boton texto="Cancelar" onPress={limpiarFormulario} />
+    </View>
+) : (
+    <Boton texto="Crear" onPress={crear} />                  {/* POST */}
+)}
+```
+
+#### El precio: texto en el formulario, número en la API
+
+El `TextInput` solo maneja **strings**, pero la API espera `precio: number`. Hay que convertirlo en los dos sentidos:
+
+| Momento | Conversión | Ejemplo |
+|---|---|---|
+| Al **enviar** (crear / guardar) | `Number(precio.replace(',', '.'))` | `"1,5"` → `1.5` |
+| Al **editar** (llenar el formulario) | `String(producto.precio)` | `1.5` → `"1.5"` |
+| Al **mostrar** en la lista | `item.precio.toFixed(2)` | `1.5` → `"1.50"` |
+
+Si escriben `abc`, `Number('abc')` da `NaN`, y `JSON.stringify` lo envía como `null`. Por eso se valida **antes** de llamar al servidor:
+
+```tsx
+const precioNumero = Number(precio.replace(',', '.'));
+// isNaN: true si no es un número válido. También rechazamos 0 o negativos
+if (isNaN(precioNumero) || precioNumero <= 0) {
+    Alert.alert('Precio inválido', 'Escribe un precio mayor a 0. Ej: 1.40');
+    return; // ⚠️ Sin return, el Alert se muestra pero la función SIGUE y envía el NaN
+}
+```
+
+- `keyboardType="decimal-pad"` en el input del precio abre el teclado numérico.
+- `Alert.alert` **no detiene** la función. Lo único que la corta es `return` (igual que en Java).
+
+#### Ya no hace falta el truco de `Date.now()`
+
+Con JSONPlaceholder usábamos `{ ...creado, id: Date.now() }` porque siempre devolvía `id: 11`. **Con una API real eso es un error**: el producto quedaría en pantalla con un id que no existe en la base de datos, y editarlo o borrarlo daría **404**. Lo correcto es usar lo que devuelve el servidor:
+
+```tsx
+const creado = await crearProducto({ nombre, descripcion, precio: precioNumero });
+setProductos((lista) => [creado, ...lista]); // creado ya trae el id real de la BD
+```
+
+#### Actualizar la lista sin volver a pedirla
+
+| Acción | Cómo cambia la lista |
+|---|---|
+| Crear (POST) | `[creado, ...lista]` lo agrega arriba |
+| Editar (PUT) | `lista.map((p) => (p.id === actualizado.id ? actualizado : p))` reemplaza solo ese |
+| Borrar (DELETE) | `lista.filter((p) => p.id !== id)` deja todos menos ese |
+
+La lista solo se cambia **dentro del `try`, después del `await`**. Así, si el servidor falla, la pantalla no muestra algo que no se guardó.
+
+#### Detalles que evitan bugs
+
+- **`limpiarFormulario()`** vacía los campos y hace `setEditando(null)`. La usan crear, guardar, Cancelar y borrar.
+- **Borrar el producto que se está editando:** si no sales del modo edición, Guardar haría un PUT a un id borrado y daría 404.
+  ```tsx
+  if (editando?.id === id) limpiarFormulario(); // ?. → si editando es null, no da error
+  ```
+- **`confirmarBorrado`:** un `Alert` con botones Cancelar/Borrar. El borrado solo ocurre si tocan "Borrar".
+- **`editar` no es `async`:** solo llena el formulario, no llama al servidor.
+- **Layout de la fila:** un `View` es **columna** por defecto. El precio se ve **debajo** de la descripción porque está **dentro** del `View` de `datos`; si está fuera, queda al lado (la fila tiene `flexDirection: 'row'`).
+
+#### ¿Dónde se calcula un total con IVA?
+
+Si más adelante hay un carrito, el **backend** calcula el total oficial (con `BigDecimal` en Java). El front solo muestra una vista previa y envía **ids y cantidades**, nunca precios ni totales. Si el front enviara el precio, cualquiera podría modificarlo.
+
 ### Ejercicios realizados
 
 - ✅ Servicio `src/services/productos.ts` con las 4 funciones CRUD
 - ✅ Parte A: pantalla `/productos` con GET, 3 estados y `ListEmptyComponent`
 - ✅ Enlace en el Header con menú deslizable
-- ⏳ Parte B: formulario para crear (POST), editar (PUT) y borrar (DELETE)
+- ✅ Parte B: formulario para crear (POST), editar (PUT) y borrar (DELETE) con confirmación
+- ✅ Validación del precio (`isNaN`, mayor que 0) y teclado `decimal-pad`
+- ✅ Precio debajo de la descripción con 2 decimales
+
+**Bonus pendientes:**
+- `leerFormulario()`: sacar la validación repetida de `crear` y `guardarEdicion` a una sola función que devuelva `NuevoProducto | null`
+- Estado `guardando` para desactivar el botón mientras espera (evita crear dos veces con doble toque)
 
 ---
 
@@ -1097,6 +1181,11 @@ No: `useEffect` decide **cuándo** se ejecuta algo, y `Alert` es **lo que se ve*
 | Los cambios del test "no existen" | El archivo no estaba guardado | Ctrl+S (la pestaña muestra ● si falta guardar) |
 | *Type '"/productos"' is not assignable to type ...* | La lista de rutas tipadas estaba desactualizada | `npx expo start` (regenera las rutas) |
 | El menú del Header no cabe en el celular | Demasiados enlaces en una fila | `ScrollView horizontal` |
+| Editar o borrar un producto recién creado da 404 | Se usaba `id: Date.now()` en vez del id real | Usar `creado` tal cual lo devuelve la API |
+| Se envía `precio: null` con `abc` | `Number('abc')` es `NaN` y faltaba el `return` tras el `Alert` | Validar con `isNaN` y cortar con `return` |
+| *Expected 2 arguments, but got 1* en `actualizarProducto` | Faltaba el id como primer parámetro | `actualizarProducto(editando.id, datos)` |
+| El precio sale al lado y no debajo | El `<Text>` estaba fuera del `View` de `datos` (la fila es `row`) | Moverlo dentro de `datos` |
+| 26 errores en el editor después de actualizar Expo (pero `tsc` pasa) | El servidor de TypeScript de VS Code quedó desactualizado | *TypeScript: Restart TS Server* o *Reload Window* |
 
 > 💡 TypeScript **no** detecta todo: `<view>` (existe en SVG), `() => { <Text/> }` o `alignItems` en `style` pasan el chequeo de tipos y fallan al ejecutar la app.
 
@@ -1118,7 +1207,6 @@ Guardar el progreso al terminar cada lección permite volver a una versión que 
 
 ## 🔜 Próximas lecciones
 
-- **Lección 13 (parte B):** crear, editar y borrar productos desde la app
 - Teclado que no tape los campos (`KeyboardAvoidingView`)
 - Guardar datos de forma permanente
 
